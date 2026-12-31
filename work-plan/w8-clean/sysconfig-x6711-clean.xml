@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- X6711: single parts of system apps switched off. The apps themselves stay.
+     1. LineageOS usage statistics upload (the setup wizard switches it on by default)
+     2. two Google ad-measurement modules that start at every boot only to find out they are off -->
+<config>
+    <component-override package="org.lineageos.lineageparts">
+        <component class=".lineagestats.ReportingServiceManager" enabled="false" />
+        <component class=".lineagestats.ReportingService" enabled="false" />
+        <component class=".lineagestats.StatsUploadJobService" enabled="false" />
+    </component-override>
+    <component-override package="com.android.federatedcompute.services">
+        <component class=".FederatedComputeBroadcastReceiver" enabled="false" />
+    </component-override>
+    <component-override package="com.android.ondevicepersonalization.services">
+        <component class=".OnDevicePersonalizationBroadcastReceiver" enabled="false" />
+    </component-override>
+</config>

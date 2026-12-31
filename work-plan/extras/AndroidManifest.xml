@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="4" android:versionName="2.1">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.CAPTURE_AUDIO_OUTPUT"/>
+    <uses-permission android:name="android.permission.CAPTURE_MEDIA_OUTPUT"/>
+    <uses-permission android:name="android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING"/>
+    <uses-permission android:name="android.permission.BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/><package android:name="org.x6711.voiptest"/></queries>
+    <application android:name=".App" android:label="@string/app" android:icon="@drawable/ic" android:persistent="true" android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true" android:theme="@android:style/Theme.DeviceDefault.Settings" android:allowBackup="false" android:hasCode="true">
+        <!-- rows with a list of choices on the Settings pages; the switches come from the provider -->
+        <activity android:name=".Choice" android:exported="false" android:theme="@style/Popup" android:excludeFromRecents="true" android:taskAffinity=""/>
+        <activity-alias android:name=".CallVolume" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_gain">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="volume_controls_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="-168"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="callgain"/>
+            <meta-data android:name="words" android:value="loud,low voice,earpiece"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_gain"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".Vibration" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_vib">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="vibration_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="-89"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="vib"/>
+            <meta-data android:name="words" android:value="haptics,stronger"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_vib"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".ChargeLimit" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_limit">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.battery"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="charging_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="50"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="chglimit"/>
+            <meta-data android:name="words" android:value="battery protection,80%"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_limit"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".UsbDrive" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_usb">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="160"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="usbdrive"/>
+            <meta-data android:name="words" android:value="usb stick,mass storage,iso,boot"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_usb"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <provider android:name=".Entries" android:authorities="org.x6711.extras.settings" android:exported="true">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/></intent-filter></provider>
+        <provider android:name=".Search" android:authorities="org.x6711.extras.search" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.READ_SEARCH_INDEXABLES">
+            <intent-filter><action android:name="android.content.action.SEARCH_INDEXABLES_PROVIDER"/></intent-filter></provider>
+        <activity android:name=".TilePrefs" android:exported="true" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+        <service android:name=".tiles.Bypass" android:exported="true" android:label="@string/t_bypass" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tiles.Limit" android:exported="true" android:label="@string/t_limit" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <receiver android:name=".StopReceiver" android:exported="false"/>
+    </application>
+</manifest>

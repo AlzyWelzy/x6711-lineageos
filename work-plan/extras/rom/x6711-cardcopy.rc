@@ -1,0 +1,12 @@
+# X6711: card copy service. Does nothing unless switched on in X6711 Extras.
+service x6711-cardcopy /system/bin/sh /system/bin/x6711-cardcopy.sh
+    class late_start
+    user root
+    group root media_rw sdcard_rw
+    seclabel u:r:phhsu_daemon:s0
+    ioprio idle 7
+    task_profiles ProcessCapacityLow
+    disabled
+
+on property:sys.boot_completed=1
+    start x6711-cardcopy

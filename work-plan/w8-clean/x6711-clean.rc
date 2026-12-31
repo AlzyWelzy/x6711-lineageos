@@ -1,0 +1,14 @@
+# X6711: stop maker daemons that nothing in this system talks to (only the stock Transsion system and the factory tool do).
+# The files are on the read-only vendor partition, so they are stopped after boot. Runs again after a framework restart.
+# Kept on purpose: thermal, charging, performance, camera, fingerprint, tranlog, tnevservice, tran_ihh.
+on property:sys.boot_completed=1
+    stop tran_ihh_cloudctl
+    stop getgameserver
+    stop vendor.datacenter
+    stop vendor.tranradionet
+    stop vendor.hap_hal
+    stop deviceauthen_hal_service
+    stop paytrigger_hal_service
+    stop vendor.tranhwinfo-1-0
+    stop transtorage
+    stop vendor.transsion.hardware.tranfacaidl-service

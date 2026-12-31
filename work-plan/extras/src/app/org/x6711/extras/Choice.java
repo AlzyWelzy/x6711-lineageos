@@ -1,0 +1,35 @@
+package org.x6711.extras;
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.widget.TextView;
+/** The pop-up list behind a Settings row with several choices. Each row is an activity-alias whose keyhint names the setting. */
+public class Choice extends Activity {
+    static int[] arrays(String k) {
+        switch (k == null ? "" : k) {
+            case "callgain": return new int[]{R.array.gain_n, R.array.gain_v, R.string.gain_h};
+            case "chglimit": return new int[]{R.array.limit_n, R.array.limit_v, R.string.limit_h};
+            case "vib": return new int[]{R.array.vib_n, R.array.vib_v, 0};
+            case "usbdrive": return new int[]{R.array.usb_n, R.array.usb_v, R.string.usb_h};
+        }
+        return null;
+    }
+    static int index(Context c, String k) {
+        int[] a = arrays(k); String v = App.of(c).prefs.getString(k, ""); String[] all = c.getResources().getStringArray(a[1]);
+        for (int i = 0; i < all.length; i++) if (all[i].equals(v)) return i;
+        return -1;
+    }
+    static String current(Context c, String k) { int[] a = arrays(k); int i = a == null ? -1 : index(c, k); return i < 0 ? "" : c.getResources().getStringArray(a[0])[i]; }
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); String key = null; CharSequence title = null;
+        try { ActivityInfo i = getPackageManager().getActivityInfo(getComponentName(), PackageManager.GET_META_DATA); key = i.metaData.getString(Entries.S + "keyhint"); title = i.loadLabel(getPackageManager()); } catch (Exception e) { }
+        int[] a = arrays(key); if (a == null) { finish(); return; }
+        final String k = key; final String[] v = getResources().getStringArray(a[1]);
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(title).setNegativeButton(android.R.string.cancel, null).setOnDismissListener(x -> finish())
+            .setSingleChoiceItems(a[0], index(this, key), (x, i) -> { App.of(this).prefs.edit().putString(k, v[i]).commit(); x.dismiss(); });
+        if (a[2] != 0) { TextView t = new TextView(this); t.setText(a[2]); t.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small); int p = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24, getResources().getDisplayMetrics()); t.setPadding(p, p / 3, p, 0); d.setView(t); }
+        d.show();
+    }
+}

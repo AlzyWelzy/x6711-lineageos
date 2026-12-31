@@ -1,0 +1,11 @@
+# TEST BUILDS ONLY. Lets the person testing over USB run one script as root. The builder never adds this to a final build.
+service x6711-roottest /system/bin/sh /data/local/tmp/x6711-root.sh
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    disabled
+    oneshot
+
+on property:debug.x6711.run=1
+    start x6711-roottest
+    setprop debug.x6711.run 0

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- only the default values are read from here; the rows are in Entries.java and the manifest -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory android:title="Calls">
+        <SwitchPreference android:singleLineTitle="false" android:key="voip" android:defaultValue="true" android:title="Record WhatsApp calls automatically" android:summary="Both voices are saved in Recordings/Call recordings. You see a notification while it records."/>
+        <ListPreference android:singleLineTitle="false" android:key="callgain" android:defaultValue="strong" android:title="Received call volume" android:entries="@array/gain_n" android:entryValues="@array/gain_v" android:summary="Now: %s. Choose Louder if voices crackle. Works after a restart."/>
+        <SwitchPreference android:key="simrec" android:defaultValue="true"/>
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Battery and charging">
+        <ListPreference android:singleLineTitle="false" android:key="chglimit" android:defaultValue="0" android:title="Charge limit" android:entries="@array/limit_n" android:entryValues="@array/limit_v" android:summary="Now: %s. Stopping early makes the battery last more years."/>
+        <SwitchPreference android:singleLineTitle="false" android:key="bypass" android:defaultValue="false" android:title="Direct power" android:summary="While plugged in, the phone runs from the charger and the battery rests. Less heat when gaming."/>
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Touch and vibration">
+        <ListPreference android:singleLineTitle="false" android:key="vib" android:defaultValue="0x80" android:title="Vibration strength" android:entries="@array/vib_n" android:entryValues="@array/vib_v" android:summary="Now: %s"/>
+        <SwitchPreference android:singleLineTitle="false" android:key="dt2w" android:defaultValue="false" android:title="Double tap to wake"/>
+    </PreferenceCategory>
+    <PreferenceCategory android:title="SD card and USB">
+        <SwitchPreference android:singleLineTitle="false" android:key="cardcopy" android:defaultValue="false" android:title="Copy photos and files to the SD card" android:summary="New photos, videos, recordings, music and documents, while charging. Nothing is ever deleted."/>
+        <ListPreference android:singleLineTitle="false" android:key="usbdrive" android:defaultValue="off" android:title="Use the phone as a USB drive" android:entries="@array/usb_n" android:entryValues="@array/usb_v" android:summary="Now: %s. A computer, TV or car sees a USB stick. An .iso file can even start a computer. The phone cannot use the card meanwhile."/>
+    </PreferenceCategory>
+</PreferenceScreen>

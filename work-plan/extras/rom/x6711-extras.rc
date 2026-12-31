@@ -1,0 +1,19 @@
+# X6711 Extras: root helper for the app's switches. Asleep until a switch is changed.
+service x6711-extras /system/bin/x6711-extras.sh watch
+    class late_start
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+
+service x6711-chglimit /system/bin/x6711-extras.sh limit
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start x6711-extras

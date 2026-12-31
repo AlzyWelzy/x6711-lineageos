@@ -1,0 +1,2 @@
+# MediaTek phone in BROM / preloader mode: allow the logged-in user (must sort before 73-seat-late.rules)
+SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="0003|2000|2001|20ff|3000|6000", MODE="0660", TAG+="uaccess"

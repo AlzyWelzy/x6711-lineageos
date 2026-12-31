@@ -1,0 +1,14 @@
+# X6711: once after a new system or a data wipe, compile the everyday system apps (they ship without native code)
+on post-fs-data
+    mkdir /data/misc/x6711 0700 root root
+
+service x6711-aot /system/bin/x6711-aot.sh
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start x6711-aot

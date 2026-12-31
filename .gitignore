@@ -1,0 +1,23 @@
+# never commit keys, firmware, images, recordings or built apps
+keys/
+backup/
+images/
+info/
+tmp/
+tmp-sim/
+dl/
+orig/
+files/
+*.apk
+*.apex
+*.img
+*.gz
+*.pem
+*.pk8
+*.dex
+*.bin
+*.amr
+*.ogg
+*.m4a
+__pycache__/
+*.bak*

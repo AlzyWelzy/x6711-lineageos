@@ -1,0 +1,12 @@
+X6711 LineageOS customisation
+Copyright 2026 The X6711 project authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+work-plan/builtinrec/src/app contains classes modified from the LineageOS Dialer
+(Copyright The Android Open Source Project, The LineageOS Project), Apache License 2.0.
+The build scripts also patch the LineageOS Dialer and LineageOS Aperture apps, which are
+not included here.
+
+This project is not affiliated with or endorsed by Infinix, Transsion, MediaTek, Google,
+LineageOS or TrebleDroid. Their files are not included. All trademarks belong to their owners.
