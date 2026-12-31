@@ -9,6 +9,10 @@ import android.widget.TextView;
 public class Choice extends Activity {
     static int[] arrays(String k) {
         switch (k == null ? "" : k) {
+            case "day_data": return new int[]{R.array.day_data_n, R.array.day_data_v, R.string.day_data_h};
+            case "day_full": return new int[]{R.array.day_full_n, R.array.day_full_v, R.string.day_full_h};
+            case "day_sleep": return new int[]{R.array.day_sleep_n, R.array.day_sleep_v, R.string.day_sleep_h};
+            case "day_missed": return new int[]{R.array.day_missed_n, R.array.day_missed_v, R.string.day_missed_h};
             case "ring_name": return new int[]{R.array.say_n, R.array.say_v, R.string.name_h};
             case "chg_alert": return new int[]{R.array.alert_n, R.array.alert_v, 0};
             case "restart_idle": return new int[]{R.array.idle_n, R.array.idle_v, R.string.idle_h};

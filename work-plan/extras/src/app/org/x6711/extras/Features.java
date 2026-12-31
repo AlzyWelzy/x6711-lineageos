@@ -21,7 +21,7 @@ final class Features {
     }
     /** Called for every changed setting. true = it is ours and the root helper has nothing to do with it. */
     boolean changed(String k) {
-        if (k == null) return false;
+        if (k == null) return false; if (DayMain.changed(k)) return true;
         if (k.equals("lock_apps") || k.startsWith("prof_")) safe(k, () -> { installs(); watch.update(); });
         else if (k.startsWith("vol_")) safe(k, () -> { installs(); volume.update(); });
         else if (k.startsWith("ring_")) safe(k, ringer::update);
@@ -49,7 +49,7 @@ final class Features {
 
     /** Answers Settings for the rows whose state is not simply a stored value. null = the normal answer. */
     Bundle answer(String method, String key, Bundle x) {
-        if (key == null) return null; Bundle r = new Bundle();
+        if (key == null) return null; { Bundle d = DayMain.answer(app, method, key, x); if (d != null) return d; } Bundle r = new Bundle();
         switch (method) {
             case "isChecked": if (!key.equals("blockads")) return null; r.putBoolean("checked_state", Dns.on(app)); return r;
             case "onCheckedChanged":

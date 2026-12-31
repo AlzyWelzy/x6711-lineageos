@@ -105,6 +105,58 @@ gameui_apply() {
     return 0
 }
 
+# ---- more help for games: message line, game stays alive, other apps wait, cooling before charging. Values are checked here again; anything unknown counts as "off".
+GMBOX=org.x6711.extras/org.x6711.extras.GameInboxService; UPT=${X6711_UPTIME:-/proc/uptime}
+gpkg() { case "$1" in ''|.*|*[!A-Za-z0-9_.]*) return 1;; esac; [ ${#1} -le 150 ]; }   # name of an app
+gamehold_undo() { # one step gives everybody the internet back; the marks are cleaned afterwards. All of this is gone after a restart anyway.
+    [ -f $RUN/x6711_ghold ] || return 0; k=0; while cmd connectivity set-chain3-enabled false >/dev/null 2>&1; case "$(cmd connectivity get-chain3-enabled 2>/dev/null)" in *disabled*) false;; *) [ $k -lt 5 ];; esac; do k=$((k + 1)); sleep 1; done
+    read -r gl < $RUN/x6711_ghold
+    for p in $(echo "$gl" | tr ',*?[' ' '); do gpkg "$p" && cmd connectivity set-package-networking-enabled true "$p" >/dev/null 2>&1; done
+    [ $k -lt 5 ] || { log "no answer: tried again at the next change"; return 1; }; rm -f $RUN/x6711_ghold; log "all apps have internet again"; }
+gamehold_do() { # $1 = names with commas
+    case "$(cmd connectivity get-chain3-enabled 2>/dev/null)" in *disabled*) ;; *) log "other apps do not wait: the list is not free"; return;; esac
+    echo "$1" > $RUN/x6711_ghold || return; n=0
+    for p in $(echo "$1" | tr ',' ' '); do gpkg "$p" && [ $n -lt 80 ] && { n=$((n + 1)); cmd connectivity set-package-networking-enabled false "$p" >/dev/null 2>&1; }; done
+    cmd connectivity set-chain3-enabled true >/dev/null 2>&1; log "$n apps wait for the game"; }
+gamekeep_undo() {
+    [ -f $GUNDO/x6711_gamekeep ] || return 0; read -r o < $GUNDO/x6711_gamekeep
+    case "$o" in ''|*[!0-9]*) cmd device_config delete activity_manager max_previous_time >/dev/null 2>&1; o=;; *) cmd device_config put activity_manager max_previous_time "$o" >/dev/null 2>&1;; esac
+    [ "$(cmd device_config get activity_manager max_previous_time 2>/dev/null)" = 600000 ] && [ "$o" != 600000 ] || rm -f $GUNDO/x6711_gamekeep; }   # not done yet: tried again at the next change
+gamemore_apply() {
+    # messages during play: the right to see notifications. No word about it (early start) = change nothing. The mark keeps us from taking away a right that the owner gave himself.
+    case "$(val ginbox)" in
+        true) [ -f $RUN/x6711_ginbox ] || { case "$(cmd settings get secure enabled_notification_listeners 2>/dev/null)" in *org.x6711.extras/*GameInboxService*) ;; *) mkdir -p $GUNDO && : > $GUNDO/x6711_ginbox && cmd notification allow_listener $GMBOX >/dev/null 2>&1;; esac; : > $RUN/x6711_ginbox; };;
+        false) rm -f $RUN/x6711_ginbox; [ -f $GUNDO/x6711_ginbox ] && { cmd notification disallow_listener $GMBOX >/dev/null 2>&1; rm -f $GUNDO/x6711_ginbox; };;
+    esac
+    # the game stays the "last app" for ten minutes instead of one, and for five minutes after leaving it Android does not cut its internet
+    v=$(val gkeep); case "$v" in front) ;; away:*:*) p=${v##*:}; k=${v#away:}; k=${k%%:*}; case "$k" in ''|*[!0-9]*) v=;; esac; gpkg "$p" && [ "$v" = "away:$k:$p" ] || v=;; *) v=;; esac
+    if [ -z "$v" ]; then
+        gamekeep_undo; [ ! -f $RUN/x6711_gkeep ] || { read -r p < $RUN/x6711_gkeep; p=${p##*:}; [ "$p" = front ] || { gpkg "$p" && cmd deviceidle tempwhitelist -r "$p" >/dev/null 2>&1; }; rm -f $RUN/x6711_gkeep; }
+    elif changed gkeep "$v"; then
+        [ -f $GUNDO/x6711_gamekeep ] || { o=$(cmd device_config get activity_manager max_previous_time 2>/dev/null); mkdir -p $GUNDO && echo "$o" > $GUNDO/x6711_gamekeep && cmd device_config put activity_manager max_previous_time 600000 >/dev/null 2>&1; }
+        [ "$v" = front ] || cmd deviceidle tempwhitelist -d 300000 "$p" >/dev/null 2>&1
+    fi
+    v=$(val ghold); case "$v" in *[!A-Za-z0-9_.,]*) v=;; esac
+    [ "$v" = "$(cat $RUN/x6711_ghold 2>/dev/null)" ] || { gamehold_undo && [ -n "$v" ] && gamehold_do "$v"; }
+    # charging waits until the battery has cooled down: only for a time in the next 20 minutes
+    v=$(val gcool); case "$v" in ''|*[!0-9]*|??????????*) v=0;; esac; [ "$v" = 0 ] || cooling "$v" || v=0
+    [ "$v" = "$(cat $RUN/x6711_cooling 2>/dev/null || echo 0)" ] || { stop x6711-cooldown; cool_end; [ "$v" = 0 ] || { echo "$v" > $RUN/x6711_cooling; start x6711-cooldown; log "charging waits for a cool battery"; }; }
+    return 0
+}
+cooling() { # is this end time (seconds since the start of the phone, without a word: the noted one) still ahead, and at most 20 minutes away?
+    ce=$1; [ -n "$ce" ] || ce=$(cat $RUN/x6711_cooling 2>/dev/null); case "$ce" in ''|*[!0-9]*) return 1;; esac
+    read -r cn cx < $UPT; cn=${cn%%.*}; case "$cn" in ''|*[!0-9]*) return 1;; esac; [ "$ce" -gt "$cn" ] && [ "$ce" -le $((cn + 1230)) ]; }
+cool_end() { [ -f $RUN/x6711_cooling ] || return 0; [ "$(getprop init.svc.x6711-chglimit)" = running ] && echo x6711chg > ${WAKE:-/sys/power}/wake_lock   # stay awake until the charge limit has looked again (within 30 seconds, it lets go by itself)
+    w 0 $CHG/tran_aichg_disable_charger; echo x6711cool > ${WAKE:-/sys/power}/wake_unlock 2>/dev/null; rm -f $RUN/x6711_cooling; log "charging as usual"; }   # the mark goes last: killed in between, everything is done once more
+cooldown() { # the service x6711-cooldown. If it is killed Android starts it again, so charging can never stay off: every way out ends in cool_end.
+    cooling && echo x6711cool > ${WAKE:-/sys/power}/wake_lock
+    while cooling; do
+        t=$(cat $BAT/temp 2>/dev/null); c=$(cat $BAT/capacity 2>/dev/null); case "$t" in ''|*[!0-9]*) break;; esac; case "$c" in ''|*[!0-9]*) break;; esac
+        [ "$t" -gt 370 ] && [ "$t" -lt 800 ] && [ "$c" -ge 21 ] && [ "$(val gcool)" = "$ce" ] || break
+        hw 1 $CHG/tran_aichg_disable_charger; sleep 10
+    done
+    cool_end; echo x6711cool > ${WAKE:-/sys/power}/wake_unlock 2>/dev/null; stop x6711-cooldown; }
+
 
 apply() {
     [ -f "$CTL/config" ] || return
@@ -122,6 +174,7 @@ apply() {
     features_apply
     game_apply
     gameui_apply
+    gamemore_apply
 }
 
 limit() { # stops charging at the limit, starts again 3 points lower. Holds the phone awake only while it is really charging towards the limit.
@@ -131,7 +184,7 @@ limit() { # stops charging at the limit, starts again 3 points lower. Holds the 
     while :; do
         c=$(cat $BAT/capacity)
         if [ "$c" -ge "$L" ]; then off=1; elif [ "$c" -le $((L - 3)) ]; then off=0; fi
-        hw $off $CHG/tran_aichg_disable_charger
+        if cooling; then hw 1 $CHG/tran_aichg_disable_charger; else hw $off $CHG/tran_aichg_disable_charger; fi   # a hot battery after a game cools down first
         if [ $off = 0 ] && [ "$(cat $BAT/status)" = Charging ]; then echo x6711chg > /sys/power/wake_lock; else echo x6711chg > /sys/power/wake_unlock 2>/dev/null; fi
         sleep 30 & wait $!
     done
@@ -140,6 +193,7 @@ limit() { # stops charging at the limit, starts again 3 points lower. Holds the 
 case "$1" in
     limit) limit;;
     gameboost) gameboost;;
+    cooldown) cooldown;;
     y) case "$3" in                            # called by inotifyd: event, folder, file
         config) apply;;
         cardjob) i=0; while [ "$(getprop init.svc.x6711-cardjob)" = running ] && [ $i -lt 20 ]; do sleep 0.2; i=$((i + 1)); done; start x6711-cardjob;;   # the last job may still be leaving

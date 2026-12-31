@@ -37,7 +37,7 @@ final class Ringer implements SensorEventListener {
         { Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_NORMAL, f.h); }
     }
     private void stop() { ringing = false; sm.unregisterListener(this); if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } if (unplugWatch) { unplugWatch = false; c.unregisterReceiver(unplug); } restore(); }
-    private void hush() { if (tts != null) tts.stop(); silenced = true; }
+    void hush() { if (tts != null) tts.stop(); silenced = true; }
 
     @Override public void onAccuracyChanged(Sensor s, int a) {}
     @Override public void onSensorChanged(SensorEvent e) {
@@ -83,7 +83,7 @@ final class Ringer implements SensorEventListener {
         new Thread(() -> { String n = Contacts.name(c, number); f.h.post(() -> Features.safe("say", () -> speak("Call from " + (n == null ? "an unknown number" : n)))); }).start();
     }
     private void speak(String text) {
-        if (!ringing || silenced || tts != null) return;
+        if (!ringing || silenced || tts != null || DayCalls.quiet()) return;
         final TextToSpeech[] t = new TextToSpeech[1];
         t[0] = tts = new TextToSpeech(c, r -> f.h.post(() -> {
             if (r != TextToSpeech.SUCCESS || t[0] != tts || !ringing || silenced) return;

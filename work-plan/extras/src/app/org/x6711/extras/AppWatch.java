@@ -26,7 +26,7 @@ final class AppWatch {
     private final AudioManager.AudioPlaybackCallback sound = new AudioManager.AudioPlaybackCallback() { @Override public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> l) { recheck(); again(); } };
     private final BroadcastReceiver rx = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { Features.safe("watch", () -> { switch (i.getAction()) {
         case Intent.ACTION_SCREEN_OFF: open.clear(); leftAt.clear(); break;
-        case Intent.ACTION_USER_PRESENT: recheck(); break;
+        case Intent.ACTION_USER_PRESENT: recheck(); DayTimers.unlocked(); break;
         default: update(); } }); } };   // an app was installed: its number may be new
     AppWatch(Features f) { this.f = f; c = f.app; am = c.getSystemService(ActivityManager.class); audio = c.getSystemService(AudioManager.class); }
 
@@ -36,7 +36,7 @@ final class AppWatch {
     static int count(SharedPreferences p, String prefix) { int n = 0; for (Map.Entry<String, ?> e : p.getAll().entrySet()) if (e.getKey().startsWith(prefix) && !"".equals(e.getValue())) n++; return n; }
 
     void update() {
-        Set<String> want = new HashSet<>(locked(f.prefs)); want.addAll(f.game.watched()); Map<Integer, String> now = new HashMap<>();
+        Set<String> want = new HashSet<>(locked(f.prefs)); want.addAll(f.game.watched()); want.addAll(DayTimers.over()); Map<Integer, String> now = new HashMap<>();
         for (Map.Entry<String, ?> e : f.prefs.getAll().entrySet()) if (e.getKey().startsWith("prof_") && !"".equals(e.getValue())) want.add(e.getKey().substring(5));
         for (String p : want) try { now.put(c.getPackageManager().getPackageUid(p, 0), p); } catch (PackageManager.NameNotFoundException e) { /* removed app: the choice is kept for a reinstall */ }
         if (now.equals(byUid)) { power(); return; }
@@ -65,7 +65,7 @@ final class AppWatch {
         if (inFront(state)) { front.add(uid); enter(uid, byUid.get(uid)); } else { front.remove(uid); leave(uid); }
     }
     private void enter(int uid, String pkg) {
-        Features.safe("game in front", () -> f.game.entered(pkg)); power(); lock(uid, pkg); }
+        Features.safe("game in front", () -> f.game.entered(pkg)); power(); lock(uid, pkg); DayTimers.entered(pkg); }
     private void leave(int uid) {
         Features.safe("game left", () -> f.game.left(byUid.get(uid))); waiting.remove(uid); if (open.contains(uid)) leftAt.put(uid, SystemClock.elapsedRealtime()); listen(); power(); }
     /** Screen speed and direct power always follow from the apps that are on the screen now, also with two of them side by side. */
@@ -85,7 +85,7 @@ final class AppWatch {
         c.startActivity(new Intent(c, LockActivity.class).putExtra("pkg", pkg).putExtra("uid", uid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS));
     }
     /** Never stand between the owner and a call. The lock comes back when the call is over (recheck). */
-    private boolean stepAside(int uid) { return c.getSystemService(KeyguardManager.class).isKeyguardLocked() || inCall(uid); }   // on the lock screen it can only be the full-screen page of a ringing call
+    boolean stepAside(int uid) { return c.getSystemService(KeyguardManager.class).isKeyguardLocked() || inCall(uid); }   // on the lock screen it can only be the full-screen page of a ringing call
     private boolean inCall(int uid) {
         for (AudioPlaybackConfiguration a : audio.getActivePlaybackConfigurations()) { int u = a.getAudioAttributes().getUsage();
             if ((u == AudioAttributes.USAGE_NOTIFICATION_RINGTONE || u == AudioAttributes.USAGE_VOICE_COMMUNICATION || u == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING) && (Integer) H.call(a, "getClientUid") == uid) return true; }

@@ -6,14 +6,15 @@ import java.util.*;
 /** Telecom binds this service only while there is a call, next to the screen of the phone app and whatever phone app that is. It only looks: it never answers, changes or ends a call. */
 public class CallWatch extends InCallService {
     private final Call.Callback cb = new Call.Callback() {
-        @Override public void onStateChanged(Call c, int s) { tell(); }
+        @Override public void onStateChanged(Call c, int s) { tell(); DayCalls.seen(c); }
         @Override public void onDetailsChanged(Call c, Call.Details d) { tell(); }
         @Override public void onParentChanged(Call c, Call p) { tell(); }
         @Override public void onChildrenChanged(Call c, List<Call> l) { tell(); }
     };
-    @Override public void onCallAdded(Call c) { c.registerCallback(cb); tell(); }
-    @Override public void onCallRemoved(Call c) { c.unregisterCallback(cb); tell(); }
+    @Override public void onCallAdded(Call c) { c.registerCallback(cb); tell(); DayCalls.seen(c); }
+    @Override public void onCallRemoved(Call c) { c.unregisterCallback(cb); tell(); DayCalls.gone(c); }
     @Override public void onDestroy() { App.of(this).sim.update(Collections.emptyList()); super.onDestroy(); }
+    @Override public void onSilenceRinger() { DayCalls.hush(); }
     private void tell() {
         try { List<SimCalls.C> l = new ArrayList<>(); for (Call c : getCalls()) if (c.getDetails() != null) l.add(read(c)); App.of(this).sim.update(l); }
         catch (RuntimeException e) { Log.e(App.TAG, "call list", e); }

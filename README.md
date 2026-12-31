@@ -24,9 +24,11 @@ Every switch sits on the normal Settings page it belongs to, and Settings search
 | Call recording | Phone calls and WhatsApp calls, saved on the phone (on) | Phone calls: the received voice is recorded; your own voice is not proven. WhatsApp: tested with a simulated call |
 | Screen | Full backlight range; the generic image uses only 6 % of it | Tested |
 | Battery | Run from the charger and rest the battery, charge limit, battery health, charging alerts | Direct power and limit tested |
-| Gaming | A profile per game: screen speed, heat plan, direct power, gesture lock, palm guard, quiet background, sound sliders, network check, floating panel | Built; effects not measured |
-| SD card | Automatic copy, encrypted app backup with undo, locked folder, files over Wi-Fi, card test, apps on the card | Backup, restore, undo and card test: tested. Joining the card with the phone's storage: only on a virtual card |
-| Privacy | App lock, ad blocking DNS, theft and SIM alarm, automatic restart, two WhatsApp accounts | Built |
+| Gaming | A profile per game: screen speed, heat plan, direct power, gesture lock, palm guard, quiet background, sound sliders, network check, floating panel, earbuds stay in music quality, message list, stay on one network, cool down before charging, wipe pause | Built; effects not measured |
+| SD card | Automatic copy, encrypted app backup with undo, locked folder, files over Wi-Fi, card test, apps on the card | Backup, restore, undo, files over Wi-Fi and card test: tested. Joining the card with the phone's storage: only on a virtual card |
+| Everyday | App timers, daily mobile data limit, favourites always ring, quiet calls from unknown numbers, missed call reminder, full before the alarm, sleep timer | Built |
+| Privacy | App lock, theft and SIM alarm, no power menu while locked, two WhatsApp accounts | Built |
+| Privacy | Ad blocking in all apps, automatic restart, nothing runs while the switches are off | Tested |
 | Speed | Faster file access (140 to 690 MB/s on the test phone), apps compiled once after the setup | Tested |
 | Cleanup | Unused system modules, partner tracking and usage statistics removed; the Play Store cannot install partner apps by itself | Tested, except the last point on a new installation |
 

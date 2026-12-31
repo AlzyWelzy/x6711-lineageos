@@ -24,4 +24,5 @@
     <style name="CardPage" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item></style>
     <string name="gameui_row">Games</string><string name="gameui_row_s">Smoother play, a panel over the game, no interruptions, results</string><string name="gameui_tile">Game mode</string>
     <style name="GameUiPage" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item></style>
+    <string name="gamemore_inbox">Messages during a game</string>
 </resources>

@@ -11,6 +11,7 @@ public class TilePrefs extends Activity {
             case "Theft": return new String[]{"more_security_privacy_settings", "g_armed"};
             case "Limit": return new String[]{"battery", "chglimit"};
             case "Bypass": return new String[]{"battery", "bypass"};
+            case "DaySleepTile": return new String[]{"sound", "day_sleep"};
         }
         return new String[]{"battery", null};
     }

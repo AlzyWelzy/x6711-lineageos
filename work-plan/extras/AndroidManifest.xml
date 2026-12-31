@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="5" android:versionName="2.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="9" android:versionName="4.0">
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
@@ -47,6 +47,11 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED"/>
+    <uses-permission android:name="android.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER"/>
+    <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
+    <uses-permission android:name="android.permission.OBSERVE_APP_USAGE"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/><package android:name="org.x6711.voiptest"/></queries>
     <application android:name=".App" android:label="@string/app" android:icon="@drawable/ic" android:persistent="true" android:defaultToDeviceProtectedStorage="true"
         android:directBootAware="true" android:theme="@android:style/Theme.DeviceDefault.Settings" android:allowBackup="false" android:hasCode="true">
@@ -343,5 +348,66 @@
         <service android:name=".GameUiRecorder" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".GameUiTile" android:exported="true" android:label="@string/gameui_tile" android:icon="@drawable/gameui_game" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <!-- more help for games -->
+        <service android:name=".GameInboxService" android:exported="true" android:label="@string/gamemore_inbox" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing"/>
+        </service>
+        <activity android:name=".GameInboxPage" android:exported="false" android:theme="@style/CardPage" android:excludeFromRecents="true" android:taskAffinity="" android:enableOnBackInvokedCallback="false"/>
+        <activity android:name=".GameVideos" android:exported="false" android:process=":card" android:theme="@style/CardPage" android:launchMode="singleTop" android:enableOnBackInvokedCallback="false"/>
+        <activity android:name=".DayTimersPage" android:exported="false" android:theme="@style/Page"/>
+        <activity android:name=".DayCover" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:label="@string/day_timers"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density" android:theme="@style/Page"/>
+        <receiver android:name=".DayReceiver" android:exported="false" android:directBootAware="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+        <service android:name=".DaySleepTile" android:exported="true" android:label="@string/day_sleep" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <activity-alias android:name=".DayDataRow" android:targetActivity=".Choice" android:exported="true" android:label="@string/day_data">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.wireless"/>
+            <meta-data android:name="com.android.settings.order" android:value="24"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_data"/>
+            <meta-data android:name="words" android:value="data limit,daily data,data cap,data usage"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_data"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DayFullRow" android:targetActivity=".Choice" android:exported="true" android:label="@string/day_full">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.battery"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="charging_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="55"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_full"/>
+            <meta-data android:name="words" android:value="night charging,adaptive charging,optimized charging,alarm"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_full"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DaySleepRow" android:targetActivity=".Choice" android:exported="true" android:label="@string/day_sleep">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.order" android:value="-146"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_sleep"/>
+            <meta-data android:name="words" android:value="stop music,timer,fall asleep"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_sleep"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DayMissedRow" android:targetActivity=".Choice" android:exported="true" android:label="@string/day_missed">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_ring"/>
+            <meta-data android:name="com.android.settings.order" android:value="8"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_missed"/>
+            <meta-data android:name="words" android:value="missed call,repeat,reminder"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_missed"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DayTimersRow" android:targetActivity=".DayTimersPage" android:exported="true" android:label="@string/day_timers">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_perapp"/>
+            <meta-data android:name="com.android.settings.order" android:value="3"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_timers"/>
+            <meta-data android:name="words" android:value="screen time,digital wellbeing,app limit,usage"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_timers"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
     </application>
 </manifest>

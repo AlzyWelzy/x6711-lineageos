@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="day_data">Daily mobile data</string><string name="day_data_h" formatted="false">Counted from midnight, both SIM cards and the hotspot together. You get a notice at 80% and at 100%. Your provider may count a little differently.</string>
+    <string-array name="day_data_n"><item>Off</item><item>500 MB</item><item>1 GB</item><item>1.5 GB</item><item>2 GB</item><item>2.5 GB</item><item>3 GB</item><item>4 GB</item></string-array><string-array name="day_data_v"><item>0</item><item>500</item><item>1000</item><item>1500</item><item>2000</item><item>2500</item><item>3000</item><item>4000</item></string-array>
+    <string name="day_full">Full before the alarm</string><string name="day_full_h">The charge limit holds during the night. About 90 minutes before your next alarm, charging goes on to 100%. The limit returns when you unplug.</string>
+    <string-array name="day_full_n"><item>Off</item><item>Before the next alarm</item><item>Before the alarm, 6:00 at the latest</item><item>Before the alarm, 7:00 at the latest</item><item>Before the alarm, 8:00 at the latest</item></string-array><string-array name="day_full_v"><item>off</item><item>alarm</item><item>6</item><item>7</item><item>8</item></string-array>
+    <string name="day_sleep">Sleep timer</string><string name="day_sleep_h">Music and video fade out and pause. To keep listening, press a volume key while the sound fades. Alarms and calls are not touched.</string>
+    <string-array name="day_sleep_n"><item>Off</item><item>15 minutes</item><item>30 minutes</item><item>45 minutes</item><item>1 hour</item><item>90 minutes</item></string-array><string-array name="day_sleep_v"><item>0</item><item>15</item><item>30</item><item>45</item><item>60</item><item>90</item></string-array>
+    <string name="day_missed">Remind me of missed calls</string><string name="day_missed_h">Vibrates and sounds again, three times at most, until you unlock the phone. Quiet when the phone is silent or in Do Not Disturb.</string>
+    <string-array name="day_missed_n"><item>Off</item><item>Every 5 minutes</item><item>Every 10 minutes</item><item>Every 30 minutes</item></string-array><string-array name="day_missed_v"><item>0</item><item>5</item><item>10</item><item>30</item></string-array>
+    <string name="day_timers">App timers</string>
+</resources>

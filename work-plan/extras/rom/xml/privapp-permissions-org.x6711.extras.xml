@@ -19,4 +19,8 @@
     <permission name="android.permission.STATUS_BAR"/>
     <permission name="android.permission.UPDATE_DEVICE_STATS"/>
     <permission name="android.permission.DUMP"/>
+    <permission name="android.permission.BLUETOOTH_PRIVILEGED"/>
+    <permission name="android.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER"/>
+    <permission name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
+    <permission name="android.permission.OBSERVE_APP_USAGE"/>
 </privapp-permissions></permissions>

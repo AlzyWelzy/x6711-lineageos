@@ -30,7 +30,7 @@ public class App extends Application implements SharedPreferences.OnSharedPrefer
         Store.start(this);   // recordings left over from a crash or from before the first unlock
         rec = new VoipRecorder(this); sim = new SimRecorder(this, rec); sim.setEnabled(prefs.getBoolean("simrec", true));
         rec.setEnabled(prefs.getBoolean("voip", true));
-        features = new Features(this); features.start(); GameUi.start(this);
+        features = new Features(this); features.start(); DayMain.start(this); GameUi.start(this); GameMore.start(this);
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
         if (features != null && features.changed(key)) { Entries.changed(this, key); return; }
@@ -51,9 +51,9 @@ public class App extends Application implements SharedPreferences.OnSharedPrefer
     /** key=value lines, read by /system/bin/x6711-extras.sh, which checks every value. */
     synchronized void writeConfig() {
         StringBuilder b = new StringBuilder();
-        for (String k : ROOT_KEYS) { Object v = prefs.getAll().get(k); if (k.equals("bypass") && features != null && (features.watch.directPower() || features.game.directPower())) v = true; if (v != null) b.append(k).append('=').append(v).append('\n'); }
+        for (String k : ROOT_KEYS) { Object v = prefs.getAll().get(k); if (k.equals("bypass") && features != null && (features.watch.directPower() || features.game.directPower())) v = true; if (k.equals("chglimit") && DayFull.lifted(prefs)) v = "0"; if (v != null) b.append(k).append('=').append(v).append('\n'); }
         b.append(Features.rootLines(prefs));
-        if (features != null) b.append(features.game.rootLines());
+        if (features != null) b.append(features.game.rootLines()); b.append(GameMore.rootLines());
         File d = new File(getFilesDir(), "ctl"); d.mkdirs(); File t = new File(d, "config.tmp");
         try (FileOutputStream o = new FileOutputStream(t)) { o.write(b.toString().getBytes()); o.getFD().sync(); }
         catch (Exception e) { Log.e(TAG, "config", e); return; }

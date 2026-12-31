@@ -140,6 +140,7 @@ There are no automatic updates. Do not use the update page in *Treble settings*:
 | The script says "phone holds things to save first" | Save the listed files, then use `FORCE=1` |
 | The script says there is not enough room | Free space in the stock system |
 | "This phone isn't certified" from Google Play | Register your phone at google.com/android/uncertified, or build without Google services |
+| "Open files on a computer" does not open in the browser | Many routers keep Wi-Fi devices apart ("AP isolation", "client isolation"). Switch that off in the router, or use the phone's hotspot |
 | A banking app does not start | Expected on an unlocked phone; there is no fix here |
 | The phone restarts into stock by itself | The temporary system failed to start, or it was not kept on: `adb shell gsi_tool enable` |
 | B: the phone stays at the logo for more than 10 minutes | Hold power and volume up, choose recovery, erase user data again. If that does not help, go back to stock |

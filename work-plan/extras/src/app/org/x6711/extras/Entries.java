@@ -22,7 +22,7 @@ public class Entries extends ContentProvider {
         add("storage", "x6711_sd", 152, "cardrec", "Keep call recordings on the SD card", "Each new recording moves to the card a few minutes after the call. There it is not locked: anyone who has the card can listen to it. Without a card it stays on the phone.", true, "record call", "whatsapp", "call recorder");
         add("storage", "x6711_sd", 154, "spacewatch", "Tell me when the phone is nearly full", "Then you can choose old photos and videos to move to the card. One reminder, not every day.", true, "free up space", "storage full", "reminder");
     }
-    static { Rows.fill(); }
+    static { Rows.fill(); DayMain.rows(); }
     static E find(String k) { for (E e : ALL) if (e.key.equals(k)) return e; return null; }
     static void changed(Context c, String key) { for (String m : new String[]{"isChecked", "getDynamicSummary"}) c.getContentResolver().notifyChange(Uri.parse("content://" + AUTH + "/" + m + "/" + key), null); }
 

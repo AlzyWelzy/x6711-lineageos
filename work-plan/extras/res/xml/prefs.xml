@@ -39,4 +39,15 @@
     <EditTextPreference android:key="locknow" android:defaultValue="0"/>
     <EditTextPreference android:key="battinfo" android:defaultValue="0"/>
     <PreferenceCategory><SwitchPreference android:key="cardrec" android:defaultValue="false"/><SwitchPreference android:key="spacewatch" android:defaultValue="false"/></PreferenceCategory>
+    <SwitchPreference android:key="day_lock_power" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_lock_qs" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_data_stop" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_vip" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_twice" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_unknown" android:defaultValue="false"/>
+    <SwitchPreference android:key="day_feel" android:defaultValue="false"/>
+    <EditTextPreference android:key="day_data" android:defaultValue="0"/>
+    <EditTextPreference android:key="day_full" android:defaultValue="off"/>
+    <EditTextPreference android:key="day_sleep" android:defaultValue="0"/>
+    <EditTextPreference android:key="day_missed" android:defaultValue="0"/>
 </PreferenceScreen>
