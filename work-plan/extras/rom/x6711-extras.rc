@@ -7,13 +7,13 @@ service x6711-extras /system/bin/x6711-extras.sh watch
     task_profiles ProcessCapacityLow
     disabled
 
+# not oneshot: if it were ever killed while it holds charging off, nothing would switch charging on again
 service x6711-chglimit /system/bin/x6711-extras.sh limit
     user root
     group root system
     seclabel u:r:phhsu_daemon:s0
     task_profiles ProcessCapacityLow
     disabled
-    oneshot
 
 # Runs only while a game with the level Maximum is in front (started and stopped by x6711-extras.sh)
 service x6711-gameboost /system/bin/x6711-extras.sh gameboost

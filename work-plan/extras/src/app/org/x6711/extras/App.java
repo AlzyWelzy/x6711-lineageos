@@ -44,6 +44,7 @@ public class App extends Application implements SharedPreferences.OnSharedPrefer
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(new File(getFilesDir(), "ctl/status")))) {
             String l = r.readLine(); if (l == null) return;
             if (l.startsWith("usbdrive=off ")) { prefs.edit().putString("usbdrive", "off").commit(); l = l.substring(13); }
+            if (l.startsWith("notice=")) { getSystemService(android.app.NotificationManager.class).notify(71, Features.note(this, "notices", "Notices", android.app.NotificationManager.IMPORTANCE_DEFAULT).setContentTitle(l.substring(7)).setAutoCancel(true).build()); return; }   // may come at night: a toast would be missed
             android.widget.Toast.makeText(this, l, android.widget.Toast.LENGTH_LONG).show();
         } catch (Exception e) { Log.e(TAG, "status", e); }
     }

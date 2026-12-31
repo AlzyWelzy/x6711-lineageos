@@ -1,5 +1,6 @@
 package org.x6711.extras;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.*;
 import android.hardware.biometrics.BiometricManager.Authenticators;
@@ -29,14 +30,18 @@ public class LockActivity extends Activity {
     @Override protected void onStop() { App.of(this).features.watch.covering(this, false); super.onStop(); }
     @Override protected void onResume() { super.onResume(); ask(); }
     private void ask() {
-        if (asking || isFinishing()) return; asking = true;
+        if (asking || isFinishing()) return;
+        if (!getSystemService(KeyguardManager.class).isDeviceSecure()) { noScreenLock(); return; }   // Android reports different errors for this, seen on the phone
+        asking = true;
         prompt(this, name.getText(), () -> { asking = false; App.of(this).features.watch.unlocked(uid()); finish(); overridePendingTransition(0, 0); },
             code -> { asking = false;
                 if (code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && !isFinishing()) home();
-                else if (code == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL) { App.of(this).features.watch.unlocked(uid()); Toast.makeText(this, "Set a screen lock first: app lock uses it", Toast.LENGTH_LONG).show(); finish(); }
+                else if (code == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL) noScreenLock();
                 // anything else (for example the prompt was pushed aside): the Unlock button and the next onResume ask again
             });
     }
+    /** The owner took the PIN away (that needs the old PIN): a locked app must not stay closed for ever. */
+    private void noScreenLock() { App.of(this).features.watch.unlocked(uid()); Toast.makeText(this, "Set a screen lock first: app lock uses it", Toast.LENGTH_LONG).show(); finish(); }
     private void home() { startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); }
 
     interface Fail { void code(int c); }

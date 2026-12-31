@@ -8,4 +8,7 @@ images/parts/compatibility_matrix.5.xml is a generated file of the Android Open 
 LineageOS Aperture app, which is not included here.
 
 This project is not affiliated with or endorsed by Infinix, Transsion, MediaTek, Google,
-LineageOS or TrebleDroid. Their files are not included. All trademarks belong to their owners.
+LineageOS or TrebleDroid. Their apps, firmware and libraries are not included.
+work-plan/w11-features/rro/power/res/xml/power_profile.xml holds the power values measured by the
+phone's maker, taken from its stock software. Some icons are based on Google's Material Symbols
+(Apache License 2.0). All trademarks belong to their owners.

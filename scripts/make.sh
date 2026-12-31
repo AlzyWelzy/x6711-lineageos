@@ -2,10 +2,12 @@
 # make.sh test|final : everything from the source code to a packed image, in one go.  Result: images/rom-los24-<mode>/
 #   final = for a phone you carry around: USB debugging off until you allow it, no root helper.
 #   test  = for measuring only: USB debugging and a root helper are OPEN to anyone who holds the phone.
-# X6711_GOOGLE=1     use Google Phone, Messages, Chrome ... (you must supply the files, see docs/BUILD.md); default: LineageOS apps
+# X6711_GOOGLE=1     use Google Phone, Messages, Chrome ... (not possible from the public repository, see docs/BUILD.md); default: LineageOS apps
 # X6711_FRONTCAM=1   camera app opens the front camera first (for phones with a broken rear camera)
 set -euo pipefail; M="${1:-}"; case "$M" in test|final) ;; *) sed -n 2,6p "$0"; exit 1;; esac
 export X6711_ROOT="${X6711_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}" X6711_GOOGLE="${X6711_GOOGLE:-0}" X6711_FRONTCAM="${X6711_FRONTCAM:-0}"; cd "$X6711_ROOT"; X6711_EXTRAS="$X6711_ROOT/work-plan/extras"; export X6711_EXTRAS
+PATH="$PATH:/usr/sbin:/sbin"; export PATH   # Debian keeps debugfs and others there
+[ "$X6711_GOOGLE" = 0 ] || [ -f work-plan/w9-phone/rom/X6711GooglePhoneOverlay.apk ] || { echo "STOP: X6711_GOOGLE=1 does not work from the public repository yet (docs/BUILD.md)"; exit 1; }
 miss=""; for t in python3 java javac debugfs dumpe2fs e2fsck resize2fs avbtool curl unzip openssl sha256sum adb; do command -v $t >/dev/null || miss="$miss $t"; done; command -v 7z >/dev/null || command -v bsdtar >/dev/null || miss="$miss 7z"
 [ -z "$miss" ] || { echo "STOP: install these programs first:$miss  (package names: docs/BUILD.md)"; exit 1; }
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "STOP: Python 3.11 or newer is needed"; exit 1; }

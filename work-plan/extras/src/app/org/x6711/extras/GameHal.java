@@ -4,11 +4,12 @@ import java.io.*;
 import java.util.ArrayList;
 /**
  * Runs as its own small root process (started by x6711-extras.sh, only while a game with the level "Maximum" is in front) and asks the maker's
- * performance service for its game settings. The service drops the request by itself when this process dies (it looks every 5 minutes) or after 20 minutes.
+ * performance service for its game settings. The service drops the request by itself when this process dies (it looks every 5 minutes) or after 29 seconds without a renewal.
  * The numbers are the ones the maker uses for its own list of games in /vendor/etc/power_app_cfg.xml, WITHOUT its THERMAL_POLICY entries: those raise the heat limits.
  */
 public final class GameHal {
-    private static final String IF = "vendor.mediatek.hardware.mtkpower@1.0::IMtkPerf"; private static final int HOLD_MS = 20 * 60000; private static final long SILENT_MS = 15 * 60000;
+    private static final String IF = "vendor.mediatek.hardware.mtkpower@1.0::IMtkPerf"; private static final int HOLD_MS = 29000, RENEW_MS = 20000;   // the maker's service refuses more than 30 s from programs that are not its own (seen on the phone)
+    private static final long SILENT_MS = 15 * 60000;
     private static volatile long heard;
     /** Only words from this list lead to a request; null = refuse. Heat policy (0x03000000 and up) can never be part of it. */
     static ArrayList<Integer> list(String a) {
@@ -45,9 +46,10 @@ public final class GameHal {
         Thread t = new Thread(() -> { try { BufferedReader r = new BufferedReader(new InputStreamReader(System.in)); String s; while ((s = r.readLine()) != null) synchronized (lock) { in.add(s); lock.notifyAll(); } } catch (IOException e) { /* below */ } synchronized (lock) { in.add("quit"); lock.notifyAll(); } }); t.setDaemon(true); t.start();
         try {
             while (true) {
-                String s; synchronized (lock) { if (in.isEmpty()) lock.wait(60000); s = in.isEmpty() ? "" : in.remove(0); }
+                String s; synchronized (lock) { if (in.isEmpty()) lock.wait(RENEW_MS); s = in.isEmpty() ? "" : in.remove(0); }
                 if (s.equals("quit") || SystemClock.elapsedRealtime() - heard > SILENT_MS) break;   // nobody spoke to us for a long time: the app is gone
-                if (s.equals("beat")) { heard = SystemClock.elapsedRealtime(); int n = acquire(hal, h, l); if (n > 0) h = n; }
+                if (s.equals("beat")) heard = SystemClock.elapsedRealtime();
+                if (s.isEmpty() || s.equals("beat")) { int n = acquire(hal, h, l); if (n > 0) h = n; }
                 else if (s.startsWith("set ")) { ArrayList<Integer> n = list(s.substring(4)); if (n != null && !n.isEmpty()) { heard = SystemClock.elapsedRealtime(); release(hal, h); l = n; h = acquire(hal, 0, l); say(s + " handle " + h); } }
             }
         } finally { release(hal, h); say("released " + h); }

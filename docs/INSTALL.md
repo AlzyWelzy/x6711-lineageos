@@ -16,7 +16,7 @@ Start with A. Go to B only when calls, camera, Wi-Fi and everything else you nee
 - A computer with Linux, and a USB cable that carries data.
 - `adb` and `fastboot` (package `android-tools` or `android-sdk-platform-tools`).
 - An image. This project publishes no finished image, because it would contain files of other companies. You build it with one command: [BUILD.md](BUILD.md).
-- For B: the complete stock firmware for your exact build number, so that you can go back. Without it, do not do B.
+- For B: the complete stock firmware for your exact build number, so that you can go back. Without it, do not do B. This guide has no tested way yet to get these files, and firmware from a download site may be another build. If you do not have files that match your build exactly, stay with A.
 
 ## Before you start
 
@@ -25,6 +25,7 @@ Start with A. Go to B only when calls, camera, Wi-Fi and everything else you nee
 3. **Remove your Google account and your screen lock** from the phone. Otherwise the phone may ask for the old account after it is erased.
 4. **Banking and payment apps** may refuse to run on an unlocked phone. That stays so even with the stock system.
 5. Charge the battery to at least 60 %.
+6. **Update the stock system to Android 14.** `adb shell getprop ro.build.version.release` must print `14`. Tested with the stock build `X6711-H333EHI-U-GL-250418V840`.
 
 ## Unlock the bootloader
 
@@ -61,15 +62,17 @@ The script copies the image, compares its checksum on the phone, installs it and
 **After the first start**
 
 1. Go through the setup. Use Wi-Fi.
-2. Restart once more, with the new system kept on (see the next section). Calls only work after this extra restart.
+2. Restart once more. The script already keeps the new system on. Calls only work after this extra restart.
 3. Test what matters to you: calls in both directions, SMS, mobile data, Wi-Fi, Bluetooth, camera, fingerprint, GPS.
 
 **Move between the two systems**
 
+The commands need USB debugging switched on in the system that is running. In a `final` build it is off: switch it on in the new system as you did in stock (*Settings > About phone*, tap *Build number* seven times, then *System > Developer options*).
+
 | You want | Do this |
 |---|---|
 | Keep the new system for the next starts | `adb shell gsi_tool enable` |
-| Go back to stock | `adb shell gsi_tool disable`, then restart |
+| Go back to stock | Without a computer: open the notification *Dynamic System Updates* and tap **Restart**. Or: `adb shell gsi_tool disable`, then restart |
 | Start the new system again from stock | `adb shell gsi_tool enable`, then restart |
 | Delete the new system and its data | In stock: `adb shell gsi_tool wipe` |
 
@@ -77,7 +80,7 @@ If the new system does not start: hold the power button for about 15 seconds. Th
 
 ## B. Permanent system
 
-> **Not tested yet.** The commands below follow from this phone's partition table. Do this only if you can restore the stock firmware yourself.
+> **Not tested yet.** The commands below follow from this phone's partition table. Do this only if you can restore the stock firmware yourself. If the temporary system is still installed, run `adb shell gsi_tool disable` first; step 4 removes the rest of it.
 
 You need these files from **your own** stock firmware: `vbmeta_b.img`, `system_b.img` and `product_b.img` (and better all others). Use the build that is on your phone.
 
@@ -112,14 +115,14 @@ You need these files from **your own** stock firmware: `vbmeta_b.img`, `system_b
 
 ## Update to a newer build
 
-- **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files or apps there; save them, then run it again with `FORCE=1` in front.
+- **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files or apps there; save them, then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
 - **Permanent system:** repeat step 3 without the two `delete` commands. Your data stays. Do not do this when the new build has an older Android version or security date. As with the rest of B, this is not tested yet.
 
 There are no automatic updates. Do not use the update page in *Treble settings*: it would install a different image, without the changes for this phone.
 
 ## Back to stock
 
-- **From A:** `adb shell gsi_tool disable`, restart. In stock, `adb shell gsi_tool wipe` gives the space back.
+- **From A:** open the notification *Dynamic System Updates* and tap **Restart**, or run `adb shell gsi_tool disable` and restart. In stock, `adb shell gsi_tool wipe` gives the space back.
 - **From B:** this erases the phone.
 
   ```sh
@@ -138,8 +141,10 @@ There are no automatic updates. Do not use the update page in *Treble settings*:
 |---|---|
 | Calls end at once or have no sound right after the first setup | Restart once more |
 | The script says "phone holds things to save first" | Save the listed files, then use `FORCE=1` |
+| "STOP: a temporary system with its own data is on the phone" | Start that system and save your files, or use `FORCE=1` to erase it |
+| "STOP: stock Android 14 did not answer" | Check the cable and the USB debugging question on the phone. Older stock: update it to Android 14 first |
 | The script says there is not enough room | Free space in the stock system |
-| "This phone isn't certified" from Google Play | Register your phone at google.com/android/uncertified, or build without Google services |
+| "This phone isn't certified" from Google Play | Register your phone at google.com/android/uncertified |
 | "Open files on a computer" does not open in the browser | Many routers keep Wi-Fi devices apart ("AP isolation", "client isolation"). Switch that off in the router, or use the phone's hotspot |
 | A banking app does not start | Expected on an unlocked phone; there is no fix here |
 | The phone restarts into stock by itself | The temporary system failed to start, or it was not kept on: `adb shell gsi_tool enable` |

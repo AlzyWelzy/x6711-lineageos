@@ -40,7 +40,7 @@ class VoipRecorder implements AudioManager.OnModeChangedListener {
         else h.postDelayed(this, 300);
     } };
     /** Handler thread: the recorder could not start, or broke off during the call. */
-    void again() { if (++tries < 4) h.postDelayed(probe, 1000); }
+    void again() { if (++tries < 4) h.postDelayed(probe, 1000); else Session.tell(app, "This WhatsApp call could not be recorded completely"); }
     void end() { Session s = cur; cur = null; if (s != null) { s.finish(); s.show(false); } }
     Set<Integer> uids() {
         Set<Integer> r = new HashSet<>();
@@ -48,6 +48,9 @@ class VoipRecorder implements AudioManager.OnModeChangedListener {
         // the ROM's own call simulator, accepted only when signed with the ROM's private key; it is never part of the ROM
         String t = "org.x6711.voiptest"; PackageManager pm = app.getPackageManager();
         if (pm.checkSignatures(app.getPackageName(), t) == PackageManager.SIGNATURE_MATCH) try { r.add(pm.getPackageUid(t, 0)); } catch (Exception e) { /* normal */ }
+        // a cloned app has the same number inside another user: user * 100000 + number
+        Set<Integer> own = new HashSet<>(r); List<Object> now = new ArrayList<>(am.getActivePlaybackConfigurations()); now.addAll(am.getActiveRecordingConfigurations());
+        for (Object c : now) { int u = uid(c); if (u >= 100000 && own.contains(u % 100000)) r.add(u); }
         return r;
     }
     boolean active(Set<Integer> uids) {

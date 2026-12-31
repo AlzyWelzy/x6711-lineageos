@@ -31,6 +31,7 @@ abstract class Session extends Thread {
             boolean ok = frames > RATE && Store.finish(part, SimCalls.file(title, start, ext)); if (!ok) part.delete();   // shorter than one second: nothing was said
             Log.i(TAG, "call recording " + (ok ? "done" : "dropped") + " " + ext + ", seconds=" + frames / RATE + " peak=" + peak + " farPeak=" + farPeak);
             if (ok && peak == 0) tell(app, "The last call recording has no sound");
+            else if (ok && this instanceof VoipRecorder.Both && farPeak == 0 && frames > 20L * RATE) tell(app, "The last WhatsApp recording has only your voice");
             if (ok && !Store.pass(app)) Store.publishLater(app);
         } catch (RuntimeException e) { Log.e(TAG, "recording not finished", e); }
         finally { wl.release(); }

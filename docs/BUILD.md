@@ -35,20 +35,14 @@ So far only `test` builds have run on a phone. `final` differs only in the setti
 | Option | Effect |
 |---|---|
 | `X6711_FRONTCAM=1` | The camera app opens the front camera first. For phones with a broken rear camera |
-| `X6711_GOOGLE=1` | Google Phone, Messages, Contacts, Chrome, Gboard, Photos and others instead of the LineageOS apps |
 
 Example: `X6711_FRONTCAM=1 scripts/make.sh final`
 
-### Build with the Google apps
+### Google's apps
 
-Google does not allow others to publish its apps, so they are not here. Without this option you get the LineageOS apps; the Play Store is in the base image either way, and you can install Google's apps from it.
+You get the LineageOS apps (phone, messages, browser and so on). The Play Store is in the base image, and you can install Google's apps from it.
 
-With this option the apps are part of the system, and Google Phone is the call screen from the first start. You supply the files in these folders:
-
-- `work-plan/w9-phone/rom/app/`: `GoogleDialer`, `PrebuiltBugle` (Messages), `GoogleContacts`
-- `work-plan/w9-apps/rom/app/`: `CalculatorGooglePrebuilt`, `CalendarGooglePrebuilt`, `Chrome`, `FilesPrebuilt`, `GboardPrebuilt`, `Photos`, `PrebuiltDeskClockGoogle`, `WebViewGoogle`, `YouTubeMusicPrebuilt`
-
-`SHA256SUMS` in both `rom` folders names each file and the version that was tested. Other versions stop the build on purpose: a wrong permission list can keep a phone from starting.
+The scripts also have an option, `X6711_GOOGLE=1`, that builds Google's apps into the system. **It does not work from this repository yet:** it needs Google's own files, which we may not publish, and small overlay packages that have no build step here.
 
 ## Where the parts come from
 

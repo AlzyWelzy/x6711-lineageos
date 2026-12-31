@@ -49,7 +49,7 @@ PAGES = '''        <!-- lists that need a page of their own, each opened from a 
         <activity android:name=".LockActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:label="@string/l_lock"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density" android:theme="@style/Page"/>
 '''
-OTHER = '''        <receiver android:name=".FeatureReceiver" android:exported="false"/>
+OTHER = '''        <receiver android:name=".FeatureReceiver" android:exported="false" android:directBootAware="true"/>
         <service android:name=".CleanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
 ''' + "".join(f'''        <service android:name=".tiles.{c}" android:exported="true" android:label="@string/{t}" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>

@@ -59,7 +59,9 @@ gid() { case "$1" in ''|*[!0-9]*|??????*) return 1;; esac; [ "$1" -ge 10000 ] &&
 gamenet_undo() {
     [ -f $GUNDO/x6711_gamenet ] || return 0; read -r was ids < $GUNDO/x6711_gamenet
     for u in $ids; do gid "$u" && cmd netpolicy remove restrict-background-whitelist "$u" >/dev/null 2>&1; done
-    [ "$was" = off ] && cmd netpolicy set restrict-background false >/dev/null 2>&1; rm -f $GUNDO/x6711_gamenet; log "background data as before"; }
+    if [ "$was" = off ]; then cmd netpolicy set restrict-background false >/dev/null 2>&1
+        case "$(cmd netpolicy get restrict-background 2>/dev/null)" in *disabled*) ;; *) log "background data: no answer, tried again at the next change"; return 1;; esac; fi
+    rm -f $GUNDO/x6711_gamenet; log "background data as before"; return 0; }
 gamenet_do() { # $1 = numbers with commas: the game and the chat apps
     was=on; case "$(cmd netpolicy get restrict-background 2>/dev/null)" in *disabled*) was=off;; *enabled*) ;; *) log "background data: no answer"; return;; esac
     have=" $(cmd netpolicy list restrict-background-whitelist 2>/dev/null | tr -c '0-9\n' ' ' | tr '\n' ' ') "; ids=
@@ -72,10 +74,10 @@ game_apply() {
     v=$(val gboost); case "$v" in max:60:[01]|max:90:[01]|max:120:[01]|smooth:60:[01]|smooth:90:[01]|smooth:120:[01]|net:60:1|net:90:1|net:120:1) ;; *) v=off;; esac
     o=$(cat $RUN/x6711_gboost 2>/dev/null || echo off)
     [ "$o" = "$v" ] || { echo "$v" > $RUN/x6711_gboost; if [ $v = off ]; then gameboost_off; elif ! gsay "set $v"; then start x6711-gameboost; fi; log "game boost $v"; }
-    v=$(val gbeat); case "$v" in ''|*[!0-9]*) v=0;; esac; [ "$v" = "$(cat $RUN/x6711_gbeat 2>/dev/null || echo 0)" ] || { echo "$v" > $RUN/x6711_gbeat; [ "$v" = 0 ] || gsay beat; }
+    v=$(val gbeat); case "$v" in ''|*[!0-9]*) v=0;; esac; [ "$v" = "$(cat $RUN/x6711_gbeat 2>/dev/null || echo 0)" ] || { echo "$v" > $RUN/x6711_gbeat; [ "$v" = 0 ] || gsay beat || [ "$(cat $RUN/x6711_gboost 2>/dev/null || echo off)" = off ] || [ "$(getprop init.svc.x6711-gameboost)" = running ] || { log "game boost was gone, started again"; start x6711-gameboost; }; }
     v=$(val gedge); case "$v" in 1|3) ;; *) v=0;; esac; [ "$v" = "$(cat $RUN/x6711_gedge 2>/dev/null || echo 0)" ] || { echo "$v" > $RUN/x6711_gedge; w "$v" /proc/border_suppression; }
     v=$(val gnet); case "$v" in ''|*[!0-9,]*) v=off;; esac
-    [ "$v" = "$(cat $RUN/x6711_gnet 2>/dev/null || echo off)" ] && { [ "$v" != off ] || [ ! -f $GUNDO/x6711_gamenet ]; } || { echo "$v" > $RUN/x6711_gnet; gamenet_undo; [ "$v" = off ] || gamenet_do "$v"; }
+    [ "$v" = "$(cat $RUN/x6711_gnet 2>/dev/null || echo off)" ] && { [ "$v" != off ] || [ ! -f $GUNDO/x6711_gamenet ]; } || { echo "$v" > $RUN/x6711_gnet; gamenet_undo && [ "$v" != off ] && gamenet_do "$v"; }
     v=$(val gmusic); gid "$v" || v=0; m=$(cat $GUNDO/x6711_gamemusic 2>/dev/null || echo 0)
     [ "$v" = "$m" ] || { gamemusic_undo; [ "$v" = 0 ] || { mkdir -p $GUNDO && echo "$v" > $GUNDO/x6711_gamemusic && cmd appops set "$v" TAKE_AUDIO_FOCUS ignore >/dev/null 2>&1; }; }
     # the right to use Do Not Disturb, only while a game option needs it. No word about it (early start) = change nothing. The mark keeps us from taking away a right that the owner gave himself.
@@ -88,7 +90,8 @@ game_apply() {
 gameboost() { # the service x6711-gameboost: our own small program that talks to the maker's performance service
     [ -p $GQ ] || { rm -f $GQ; mkfifo -m 600 $GQ; }; exec 0<> $GQ
     v=$(cat $RUN/x6711_gboost 2>/dev/null); case "$v" in max:*|smooth:*|net:*) ;; *) exit 0;; esac
-    a=$(pm path org.x6711.extras | head -n 1); a=${a#package:}; [ -f "$a" ] || exit 1
+    a=$(pm path org.x6711.extras </dev/null | head -n 1);   # not our pipe: the system may not read it and the call would fail
+    a=${a#package:}; [ -f "$a" ] || { log "game boost: own app file not found"; exit 1; }
     CLASSPATH=$a exec app_process /system/bin --nice-name=x6711-gameboost org.x6711.extras.GameHal "$v"; }
 
 # ---- game panel. While game mode is on the app may draw over games, record the screen without a question and show chat bubbles; afterwards everything is as before.
@@ -178,7 +181,7 @@ apply() {
 }
 
 limit() { # stops charging at the limit, starts again 3 points lower. Holds the phone awake only while it is really charging towards the limit.
-    L=$(cat $RUN/x6711_chglimit); case "$L" in 80|85|90) ;; *) exit 0;; esac
+    L=$(cat $RUN/x6711_chglimit); case "$L" in 80|85|90) ;; *) stop x6711-chglimit; exit 0;; esac   # stop: init would start it again for ever
     trap 'echo 0 > $CHG/tran_aichg_disable_charger; echo x6711chg > /sys/power/wake_unlock; exit 0' TERM INT
     off=0
     while :; do
@@ -195,11 +198,12 @@ case "$1" in
     gameboost) gameboost;;
     cooldown) cooldown;;
     y) case "$3" in                            # called by inotifyd: event, folder, file
-        config) apply;;
+        config|again) apply;;
         cardjob) i=0; while [ "$(getprop init.svc.x6711-cardjob)" = running ] && [ $i -lt 20 ]; do sleep 0.2; i=$((i + 1)); done; start x6711-cardjob;;   # the last job may still be leaving
         cardstop) sh /system/bin/x6711-card.sh stop;;
         esac;;
     watch) mkdir -p $RUN; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive
         i=0; while [ ! -f "$CTL/config" ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
-        apply; exec inotifyd "$0" "$CTL:y";;
+        apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
+        exec inotifyd "$0" "$CTL:y";;
 esac
