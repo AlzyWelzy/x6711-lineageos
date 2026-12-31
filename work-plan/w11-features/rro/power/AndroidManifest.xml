@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goes to /system/product/overlay. The vendor overlay (1000 mAh, dummy values) has a lower priority: product comes after vendor, and 1400 is above the maker's numbers. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.overlay.power" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/><application android:hasCode="false"/>
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="1400"/>
+</manifest>

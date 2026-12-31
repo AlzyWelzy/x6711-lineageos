@@ -1,0 +1,38 @@
+HOW TO OPEN THE LOCKED FILES ON A COMPUTER
+
+The files in this folder are encrypted. You need the card password.
+Without the password nobody can open them, and nobody can recover it.
+
+1. Put the SD card into the computer.
+
+2. Install Python 3, if the computer does not have it: https://www.python.org
+
+3. Install the package "cryptography" (only once). Open a terminal
+   (Windows: "Command Prompt") and type the line for your computer:
+     Windows          py -m pip install cryptography
+     Mac              python3 -m pip install cryptography
+     Debian, Ubuntu   sudo apt install python3-cryptography
+     Fedora           sudo dnf install python3-cryptography
+     Arch             sudo pacman -S python-cryptography
+
+4. In the terminal type the first word for your computer and a space:
+     Windows          py
+     Mac, Linux       python3
+   Then pull the file open-card-folder.py from this folder into the
+   terminal window with the mouse and press Enter.
+   Type the card password. You see a list and choose what to unlock.
+   Do not start any other program from the card.
+
+The program only reads the card. It never changes or deletes anything on it,
+and it does not use the internet.
+
+App backups come out as .tar files. Most unpacking programs open them,
+for example 7-Zip on Windows. Photos and videos of a messenger are usually
+in Android-media.tar.
+
+IMPORTANT
+- Unlocked copies on the computer can be read by everybody who uses it.
+- Was the card in other hands? Then open the locked folder on the phone once
+  before you use this program. The phone checks the program and puts the
+  original back if somebody changed it.
+- Keep another copy of what matters most. A card can break or get lost.

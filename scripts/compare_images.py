@@ -1,6 +1,6 @@
 """compare_images.py ORIG NEW WORK: compare every path in two ext4 images (type, mode, owner, size, link target, xattrs, contents)."""
 import concurrent.futures as cf, hashlib, os, re, subprocess, sys
-A, B, W = sys.argv[1:4]
+A, B, W = sys.argv[1:4]; os.makedirs(W, exist_ok=True)
 def dbg(img, cmds):
     f = f"{W}/cmd{os.getpid()}_{abs(hash((img, cmds)))}"; open(f, "w").write(cmds)
     return subprocess.run(["debugfs", "-f", f, img], capture_output=True, text=True, errors="replace").stdout

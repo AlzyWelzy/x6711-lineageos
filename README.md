@@ -1,85 +1,62 @@
 # LineageOS 24 (Android 17) for the Infinix Note 30 5G (X6711)
 
-Scripts and source code that turn a generic LineageOS 24 system image (GSI) into a build for one phone: the Infinix Note 30 5G, model X6711 (MediaTek MT6833, 8 GB RAM, Android 12 vendor partition).
+A custom ROM for one phone, made from source code and a public LineageOS 24 system image. You build it yourself with one command and can try it next to your stock system.
 
-> **Status: in testing.** It runs as a temporary system (DSU) next to the stock system. There is no finished image to download. The parts marked "not proven" below still need testing.
+> **Status: in testing.** It runs as a temporary system on one phone. The permanent installation has not been tried yet.
 
-> **Warning.** This is for people who can already recover a MediaTek phone. Flashing can erase your data or stop the phone from starting. Banking and payment apps may refuse to run on an unlocked phone. Never lock the bootloader again while a custom system is installed. You use this at your own risk.
+> **Warning.** Unlocking erases the phone. Banking and payment apps may refuse to run on an unlocked phone. Never lock the bootloader again while a custom system is installed. You use this at your own risk.
 
-## What it changes
+## Start here
 
-| Area | Change | State |
+1. [Build guide](docs/BUILD.md): `scripts/make.sh final`
+2. [Install guide](docs/INSTALL.md): unlock, try as a temporary system, permanent installation, updates, and the way back to stock
+
+There is no finished image to download, because it would contain files of other companies.
+
+## What it adds
+
+Every switch sits on the normal Settings page it belongs to, and Settings search finds it. There is no separate "extras" menu. Optional features are off until you switch them on, unless the table says otherwise.
+
+| Area | Features | State |
 |---|---|---|
-| Calls | Works with the phone's own modem library, so VoLTE calls connect | Tested on one network |
-| Calls | Louder received voice, with 15 volume steps | Built; loudness not proven |
-| Call recording | Optional recording of SIM and internet calls, saved on the phone | SIM: saving works, both voices not proven. Internet calls: not proven |
-| Battery | Direct power (run from the charger and rest the battery) and a charge limit | Tested; limit during sleep not proven |
-| Screen | Full backlight range; on the generic image, full brightness used only 6 % of it | Tested |
-| Storage | Faster file access: reading went from 140 to 690 MB/s on the test phone | Tested |
-| SD card | Automatic copy of new files to the card | Tested in simulation |
-| Settings | Every switch sits on the normal Settings page it belongs to | Tested |
-| Cleanup | Removes unused system modules, partner tracking and usage statistics | Built, not started on a phone yet |
+| Calls | VoLTE through the phone's own modem library | Tested on one network |
+| Calls | Louder received voice (on), smart ringing, spoken caller name | Built |
+| Call recording | Phone calls and WhatsApp calls, saved on the phone (on) | Phone calls: the received voice is recorded; your own voice is not proven. WhatsApp: tested with a simulated call |
+| Screen | Full backlight range; the generic image uses only 6 % of it | Tested |
+| Battery | Run from the charger and rest the battery, charge limit, battery health, charging alerts | Direct power and limit tested |
+| Gaming | A profile per game: screen speed, heat plan, direct power, gesture lock, palm guard, quiet background, sound sliders, network check, floating panel | Built; effects not measured |
+| SD card | Automatic copy, encrypted app backup with undo, locked folder, files over Wi-Fi, card test, apps on the card | Backup, restore, undo and card test: tested. Joining the card with the phone's storage: only on a virtual card |
+| Privacy | App lock, ad blocking DNS, theft and SIM alarm, automatic restart, two WhatsApp accounts | Built |
+| Speed | Faster file access (140 to 690 MB/s on the test phone), apps compiled once after the setup | Tested |
+| Cleanup | Unused system modules, partner tracking and usage statistics removed; the Play Store cannot install partner apps by itself | Tested, except the last point on a new installation |
 
-The switches are drawn by Android's own Settings app. There is no separate "extras" menu.
-
-## What is not here
-
-These files belong to other companies or are private to a device, so you must supply them yourself:
-
-- the LineageOS 24 GSI image (`images/los24-a17-bgN4/x/system.img`)
-- the MediaTek IMS app, signed with the TrebleDroid key (`images/parts/ims-mtk-u-resigned.apk`), needed for VoLTE
-- the vendor compatibility matrix for level 5 (`images/parts/compatibility_matrix.5.xml`)
-- stock firmware, backups and signing keys
+"Built" means: it compiles, its laptop tests pass and its page opens on the phone, but nobody has proven the effect in daily use.
 
 ## Folders
 
 | Path | Content |
 |---|---|
-| `scripts/build-los24.py` | Builds the image offline, without root |
+| `scripts/make.sh` | Everything from the source code to the packed image |
+| `scripts/build-los24.py` | Changes the base image, offline and without root |
+| `scripts/install-dsu.sh` | Installs a build as the temporary system |
 | `scripts/compare_images.py` | Lists every difference between two images |
-| `scripts/install-dsu.sh` | Installs a verified build as the temporary system |
 | `scripts/dump-*.sh`, `scripts/verify_dump.py` | Back up the firmware and check the backup |
-| `work-plan/extras` | System app with the Settings switches, plus its root helper scripts |
-| `work-plan/builtinrec` | Adds automatic recording to the LineageOS Phone app |
-| `work-plan/camfront` | Opens the front camera first (the test phone has a dead rear camera) |
-| `work-plan/volume`, `w8-perf`, `w8-clean` | Call volume, app compilation and cleanup parts |
-
-## Building
-
-You need Linux with Python 3.11 or newer, `e2fsprogs`, `avbtool`, `adb`, a JDK, Android SDK 37 (platform and build tools) and smali/baksmali 3.0.10. The SDK and smali are expected under `work-plan/builtinrec/dl`; the exact paths are at the top of each `build.py`.
-
-1. Tell the scripts where the project is:
-
-   ```sh
-   export X6711_ROOT="$PWD"
-   ```
-
-2. Create your own keys: `keys/x6711-avb.pem` (RSA 2048, signs the image) and `keys/x6711-app.pk8` with `keys/x6711-app.x509.pem` (signs the apps). Never publish them.
-
-3. Extract `Dialer.apk` and `Aperture.apk` from the GSI into `work-plan/builtinrec/orig` and `work-plan/camfront/orig`.
-
-4. Build the apps, then the image:
-
-   ```sh
-   python3 work-plan/extras/build.py
-   python3 work-plan/builtinrec/build.py
-   python3 work-plan/camfront/build.py
-   python3 scripts/build-los24.py test
-   ```
-
-`test` builds leave USB debugging and a root helper **open to anyone with access to the phone**. They are for measuring only. Use `final` for a phone you carry around.
-
-## Installing
-
-Always try a build as a temporary system first. Back up your firmware, compress the image with `scripts/mkgz.py`, then run `scripts/install-dsu.sh`. The stock system stays untouched: `adb shell gsi_tool disable` and a restart bring it back. Each installation erases the data of the temporary system, not of the stock one. The first start needs one extra restart before calls work.
+| `work-plan/extras` | The system app behind the Settings switches, and its root helper scripts |
+| `work-plan/w11-features` | Overlays for two copies of an app and the real battery size |
+| `work-plan/w9-phone`, `w9-apps` | Permissions and overlays for the optional Google apps |
+| `work-plan/volume`, `w8-perf`, `w8-clean`, `w12-fixes`, `camfront` | Call volume, app compilation, cleanup, partner apps, front camera first |
 
 ## Call recording
 
-Recording gives the other person no signal. In many countries you must tell them, or get their consent, before you record. Check the law where you live; you are responsible for how you use it.
+The other person gets no signal that a call is recorded. In many countries you must tell them, or get their consent, before you record. Check the law where you live. You are responsible for how you use it, and you can switch it off in *Settings*.
+
+## Help
+
+Open an issue with your build number, what you did and the exact message. Remove phone numbers, IMEI and account names from logs first.
 
 ## Credits
 
-Built on [LineageOS](https://lineageos.org), the [Android Open Source Project](https://source.android.com) and the [TrebleDroid](https://github.com/TrebleDroid) GSI work.
+Built on [LineageOS](https://lineageos.org), the [Android Open Source Project](https://source.android.com), the [TrebleDroid](https://github.com/TrebleDroid) GSI work and the [LineageOS 24 GSI builds](https://github.com/3Rr0rExE404/LineageOS_gsi) by 3Rr0rExE404.
 
 ## License
 

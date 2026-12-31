@@ -1,2 +1,0 @@
-package com.android.incallui.call;
-public class DialerCall { public String getId(){return null;} public int getState(){return 0;} public String getNumber(){return null;} public long getCreationTimeMillis(){return 0;} public boolean isEmergencyCall(){return false;} public boolean isVideoCall(){return false;} public boolean hasProperty(int i){return false;} public String getParentId(){return null;} public java.util.List getChildCallIds(){return null;} public android.telecom.PhoneAccountHandle getAccountHandle(){return null;} }

@@ -1,6 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="4" android:versionName="2.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="5" android:versionName="2.1">
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="android.permission.MODIFY_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_CALL_LOG"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.REBOOT"/>
+    <uses-permission android:name="android.permission.LOCK_DEVICE"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.CAPTURE_AUDIO_OUTPUT"/>
     <uses-permission android:name="android.permission.CAPTURE_MEDIA_OUTPUT"/>
@@ -10,6 +31,22 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- SIM call recorder: Telecom tells a holder of the first one about every call; the second one gives the contact name for the file name -->
+    <uses-permission android:name="android.permission.CONTROL_INCALL_EXPERIENCE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.REAL_GET_TASKS"/>
+    <uses-permission android:name="android.permission.ACCESS_FPS_COUNTER"/>
+    <uses-permission android:name="android.permission.MANAGE_GAME_MODE"/>
+    <uses-permission android:name="android.permission.STATUS_BAR"/>
+    <uses-permission android:name="android.permission.UPDATE_DEVICE_STATS"/>
+    <uses-permission android:name="android.permission.DUMP"/>
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/><package android:name="org.x6711.voiptest"/></queries>
     <application android:name=".App" android:label="@string/app" android:icon="@drawable/ic" android:persistent="true" android:defaultToDeviceProtectedStorage="true"
         android:directBootAware="true" android:theme="@android:style/Theme.DeviceDefault.Settings" android:allowBackup="false" android:hasCode="true">
@@ -59,12 +96,252 @@
             <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/></intent-filter></provider>
         <provider android:name=".Search" android:authorities="org.x6711.extras.search" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.READ_SEARCH_INDEXABLES">
             <intent-filter><action android:name="android.content.action.SEARCH_INDEXABLES_PROVIDER"/></intent-filter></provider>
+        <!-- lists that need a page of their own, each opened from a row on a Settings page -->
+        <activity android:name=".AppPick" android:exported="false" android:theme="@style/Page"/>
+        <activity android:name=".Recordings" android:exported="false" android:theme="@style/Page"/>
+        <activity android:name=".BatteryActivity" android:exported="false" android:theme="@style/Page"/>
+        <activity android:name=".LockActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:label="@string/l_lock"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density" android:theme="@style/Page"/>
+        <activity-alias android:name=".RingName" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_name">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_ring"/>
+            <meta-data android:name="com.android.settings.order" android:value="4"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="ring_name"/>
+            <meta-data android:name="words" android:value="caller name,announce,speak"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_name"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".ChargeAlert" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_alert">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.battery"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="charging_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="53"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="chg_alert"/>
+            <meta-data android:name="words" android:value="charged,unplug,notification"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_alert"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".Health" android:targetActivity=".BatteryActivity" android:exported="true" android:label="@string/l_health">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.battery"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="power_usage_summary_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="10"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="list_health"/>
+            <meta-data android:name="words" android:value="battery condition,cycles,capacity,mah"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/l_health"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/l_health_s"/>
+        </activity-alias>
+        <activity-alias android:name=".RestartIdle" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_idle">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.more_security_privacy_settings"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_theft"/>
+            <meta-data android:name="com.android.settings.order" android:value="4"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="restart_idle"/>
+            <meta-data android:name="words" android:value="auto restart,reboot,stolen"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_idle"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".Clipboard" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_clip">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.more_security_privacy_settings"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="privacy_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="50"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="clip"/>
+            <meta-data android:name="words" android:value="clipboard,paste"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_clip"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DnsFilter" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_dns">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.wireless"/>
+            <meta-data android:name="com.android.settings.order" android:value="22"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="dns"/>
+            <meta-data android:name="words" android:value="ad blocker,adguard,private dns"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_dns"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".WifiOff" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_wifi">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.wireless"/>
+            <meta-data android:name="com.android.settings.order" android:value="23"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="wifi_off"/>
+            <meta-data android:name="words" android:value="wlan,save battery"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_wifi"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".BluetoothOff" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_bt">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.connect"/>
+            <meta-data android:name="com.android.settings.order" android:value="8"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="bt_off"/>
+            <meta-data android:name="words" android:value="save battery"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_bt"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".AppLock" android:targetActivity=".AppPick" android:exported="true" android:label="@string/l_lock">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_lock"/>
+            <meta-data android:name="com.android.settings.order" android:value="1"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="list_lock"/>
+            <meta-data android:name="words" android:value="app lock,applock,fingerprint,hide,private"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/l_lock"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+            <meta-data android:name="mode" android:value="lock"/>
+        </activity-alias>
+        <activity-alias android:name=".AppLockAgain" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_grace">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_lock"/>
+            <meta-data android:name="com.android.settings.order" android:value="2"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="applock_grace"/>
+            <meta-data android:name="words" android:value="app lock"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_grace"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".AppVolumes" android:targetActivity=".AppPick" android:exported="true" android:label="@string/l_volume">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_perapp"/>
+            <meta-data android:name="com.android.settings.order" android:value="1"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="list_volume"/>
+            <meta-data android:name="words" android:value="sound,quiet"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/l_volume"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+            <meta-data android:name="mode" android:value="volume"/>
+        </activity-alias>
+        <activity-alias android:name=".AppSpeed" android:targetActivity=".AppPick" android:exported="true" android:label="@string/l_speed">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_perapp"/>
+            <meta-data android:name="com.android.settings.order" android:value="2"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="list_speed"/>
+            <meta-data android:name="words" android:value="120 hz,60 hz,refresh rate,gaming,direct power"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/l_speed"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+            <meta-data android:name="mode" android:value="speed"/>
+        </activity-alias>
+        <activity-alias android:name=".CallRecordings" android:targetActivity=".Recordings" android:exported="true" android:label="@string/l_recs">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_recs"/>
+            <meta-data android:name="com.android.settings.order" android:value="1"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="list_recs"/>
+            <meta-data android:name="words" android:value="call recorder,whatsapp"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/l_recs"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/l_recs_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CleanUp" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_keep">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_recs"/>
+            <meta-data android:name="com.android.settings.order" android:value="2"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="rec_keep"/>
+            <meta-data android:name="words" android:value="delete,recycle bin"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_keep"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <receiver android:name=".FeatureReceiver" android:exported="false"/>
+        <service android:name=".CleanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:name=".tiles.AdBlock" android:exported="true" android:label="@string/t_adblock" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tiles.Theft" android:exported="true" android:label="@string/t_theft" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <activity android:name=".TilePrefs" android:exported="true" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
         <service android:name=".tiles.Bypass" android:exported="true" android:label="@string/t_bypass" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tiles.Limit" android:exported="true" android:label="@string/t_limit" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-        <receiver android:name=".StopReceiver" android:exported="false"/>
+        <receiver android:name=".StopReceiver" android:exported="false" android:directBootAware="true"/>
+        <!-- no IN_CALL_SERVICE_UI entry: this is a listener next to the phone app, not a phone app -->
+        <service android:name=".CallWatch" android:exported="true" android:directBootAware="true" android:permission="android.permission.BIND_INCALL_SERVICE">
+            <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter></service>
+        <!-- SD card pages. They run in their own process, which exists only while a page, a job or the Wi-Fi sharing is open. -->
+        <activity android:name=".CardActivity" android:exported="false" android:process=":card" android:theme="@style/CardPage" android:launchMode="singleTop" android:enableOnBackInvokedCallback="false" android:windowSoftInputMode="adjustResize"/>
+        <activity-alias android:name=".CardMove" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/cm_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="153"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_move"/>
+            <meta-data android:name="words" android:value="free up space,gallery,full phone"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/cm_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/cm_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CardApps" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/ca_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="155"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_apps"/>
+            <meta-data android:name="words" android:value="whatsapp backup,restore,app data"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/ca_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/ca_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CardJoin" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/cj_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="156"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_join"/>
+            <meta-data android:name="words" android:value="move apps,internal storage,more memory,adopt"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/cj_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/cj_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CardLocked" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/cl_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="157"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_locked"/>
+            <meta-data android:name="words" android:value="vault,private,password,change password,encrypted,hidden"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/cl_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/cl_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CardWifi" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/cw_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="158"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_wifi"/>
+            <meta-data android:name="words" android:value="wifi,browser,pc,laptop,transfer"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/cw_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/cw_s"/>
+        </activity-alias>
+        <activity-alias android:name=".CardCheck" android:targetActivity=".CardActivity" android:exported="true" android:label="@string/cc_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="x6711_sd"/>
+            <meta-data android:name="com.android.settings.order" android:value="159"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="card_check"/>
+            <meta-data android:name="words" android:value="speed,fake card,health,capacity"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/cc_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/cc_s"/>
+        </activity-alias>
+        <service android:name=".CardService" android:exported="false" android:process=":card" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Copies files between the phone and the SD card, or shows them to one computer on the local Wi-Fi, started by the owner"/></service>
+        <service android:name=".CardAuto" android:exported="true" android:process=":card" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <!-- Off. Switched on only while a card test runs or after one was cut off (CardCut.java). -->
+        <receiver android:name=".CardCut" android:enabled="false" android:exported="false" android:process=":card">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MEDIA_MOUNTED"/><data android:scheme="file"/></intent-filter>
+        </receiver>
+        <provider android:name=".CardFile" android:authorities="org.x6711.extras.locked" android:exported="false" android:grantUriPermissions="true" android:process=":card"/>
+        <!-- games: the row on Settings > Apps, its pages, the screen recording and the tile -->
+        <activity android:name=".GameUiPage" android:exported="false" android:theme="@style/GameUiPage" android:label="@string/gameui_row"/>
+        <activity-alias android:name=".Games" android:targetActivity=".GameUiPage" android:exported="true" android:label="@string/gameui_row">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.order" android:value="11"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="gameui_row"/>
+            <meta-data android:name="words" android:value="gaming,game mode,fps,ping,direct power,120 hz,screen recording"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/gameui_row"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/gameui_row_s"/>
+        </activity-alias>
+        <activity android:name=".GameUiAsk" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"/>
+        <service android:name=".GameUiRecorder" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <service android:name=".GameUiTile" android:exported="true" android:label="@string/gameui_tile" android:icon="@drawable/gameui_game" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     </application>
 </manifest>

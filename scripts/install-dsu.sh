@@ -11,8 +11,12 @@ if [ "$(q 'getprop ro.build.version.release')" = 17 ]; then
   q 'gsi_tool disable'; adb reboot; sleep 20
 fi
 for i in $(seq 60); do [ "$(q 'echo $(getprop sys.boot_completed)$(getprop ro.build.version.release)')" = 114 ] && break; sleep 2; done; [ "$i" -lt 60 ] || { echo "stock did not start"; exit 1; }
-sleep 4; q 'svc data disable; gsi_tool wipe >/dev/null 2>&1; gsi_tool status'
-for o in $(q 'ls /storage/emulated/0/Download' | grep -E '^los24t[0-9]+\.img\.gz$'); do q "rm /storage/emulated/0/Download/$o"; done
+sleep 4; [ "${DATA_OFF:-0}" = 0 ] || q 'svc data disable'   # DATA_OFF=1: no mobile data during the installation
+q 'gsi_tool wipe >/dev/null 2>&1; gsi_tool status'
+for o in $(q 'ls /storage/emulated/0/Download' | grep -E '^(los24t[0-9]+|x6711-(test|final))\.img\.gz$'); do q "rm /storage/emulated/0/Download/$o"; done
+# room for the packed copy, the unpacked system, 12 GB test data and 3 GB for stock itself
+U=12884901888; NEED=$(( ($(stat -L -c %s "$N") + S + U) / 1048576 + 3072 )); HAVE=$(q 'df -k /data | tail -1' | awk '{print int($4/1024)}')
+[ -n "$HAVE" ] && [ "$HAVE" -ge "$NEED" ] || { echo "STOP: ${HAVE:-unknown} MB free on the phone, $NEED MB needed; nothing copied"; exit 6; }; echo "room on the phone: $HAVE MB, needed $NEED MB"
 adb push "$N" /storage/emulated/0/Download/ 2>&1 | tail -1; H=$(adb shell sha256sum /storage/emulated/0/Download/$N | cut -d' ' -f1); [ "$H" = "$WANT" ] || { echo "BAD COPY"; exit 1; }; echo "copy verified"
 adb shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; sleep 2; am start-activity -n com.android.dynsystem/com.android.dynsystem.VerificationActivity -a android.os.image.action.START_INSTALL -d file:///storage/emulated/0/Download/$N --el KEY_SYSTEM_SIZE $S --el KEY_USERDATA_SIZE 12884901888" >/dev/null
 for i in $(seq 60); do case "$(q 'gsi_tool status' | tr '\n' ' ')" in *installed*) break;; esac; sleep 3; done; [ "$i" -lt 60 ] || { echo "install did not finish"; exit 1; }

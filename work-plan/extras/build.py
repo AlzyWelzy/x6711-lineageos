@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build.py [test]: builds X6711Extras.apk (or, with test, the call simulator used to check the recorder)."""
 import glob, os, shutil, subprocess, sys
-E = os.environ["X6711_ROOT"] + "/work-plan/extras"; S = os.environ["X6711_ROOT"] + "/work-plan/builtinrec/dl/sdk"; BT = S + "/b/android-37.0"; AJ = S + "/p/android-37.0/android.jar"; K = os.environ["X6711_ROOT"] + "/keys/x6711-app"
+E = os.path.dirname(os.path.abspath(__file__)); S = os.environ["X6711_ROOT"] + "/work-plan/builtinrec/dl/sdk"; BT = S + "/b/android-37.0"; AJ = S + "/p/android-37.0/android.jar"; K = os.environ["X6711_ROOT"] + "/keys/x6711-app"
 t = len(sys.argv) > 1; D = E + ("/simcall" if t else ""); T = E + ("/tmp-sim" if t else "/tmp"); OUT = E + ("/simcall.apk" if t else "/X6711Extras.apk")
 def run(*a):
     r = subprocess.run(a, capture_output=True, text=True, cwd=E); print((r.stdout + r.stderr)[-3000:], end="")

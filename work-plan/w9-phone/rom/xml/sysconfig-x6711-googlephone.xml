@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 17 marks preinstalled apps with an icon as "stopped" until first opened: no SMS, no push. Phone, Messages and Contacts must work from the first boot. -->
+<config>
+    <initial-package-state package="com.google.android.dialer" stopped="false"/>
+    <initial-package-state package="com.google.android.apps.messaging" stopped="false"/>
+    <initial-package-state package="com.google.android.contacts" stopped="false"/>
+    <allow-in-power-save package="com.google.android.dialer"/>
+    <allow-in-power-save package="com.google.android.apps.messaging"/>
+</config>

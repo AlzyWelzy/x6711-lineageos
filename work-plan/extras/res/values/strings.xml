@@ -15,4 +15,13 @@
     <string-array name="usb_n"><item>Off</item><item>SD card, read only</item><item>SD card, read and write</item><item>Newest .iso or .img file in Download</item></string-array>
     <string-array name="usb_v"><item>off</item><item>ro</item><item>rw</item><item>iso</item></string-array>
     <style name="Popup" parent="@android:style/Theme.DeviceDefault.Settings"><item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item><item name="android:windowBackground">@android:color/transparent</item><item name="android:windowIsTranslucent">true</item></style>
+    <string name="cm_t">Move old photos and videos</string><string name="cm_s">Make space on the phone. You choose the files and can bring them back.</string>
+    <string name="ca_t">Back up apps with their data</string><string name="ca_s">Locked with your password, on the SD card</string>
+    <string name="cj_t">Use the SD card for apps</string><string name="cj_s">Move apps, or share the card between apps and files</string>
+    <string name="cl_t">Locked folder</string><string name="cl_s">Encrypted files that open only with your password</string>
+    <string name="cw_t">Open files on a computer</string><string name="cw_s">Over Wi-Fi, in the browser, with a code</string>
+    <string name="cc_t">Test the SD card</string><string name="cc_s">Speed, health and fake cards. Your files stay.</string>
+    <style name="CardPage" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item></style>
+    <string name="gameui_row">Games</string><string name="gameui_row_s">Smoother play, a panel over the game, no interruptions, results</string><string name="gameui_tile">Game mode</string>
+    <style name="GameUiPage" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item></style>
 </resources>

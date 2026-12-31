@@ -2,4 +2,7 @@
 <config>
     <hidden-api-whitelisted-app package="org.x6711.extras"/>
     <initial-package-state package="org.x6711.extras" stopped="false"/>
+    <install-in-user-type package="org.x6711.extras">
+        <install-in user-type="SYSTEM"/>
+    </install-in-user-type>
 </config>

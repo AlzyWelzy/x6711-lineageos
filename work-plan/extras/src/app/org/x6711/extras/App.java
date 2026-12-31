@@ -9,15 +9,17 @@ import java.io.FileOutputStream;
 /** Kept alive by the system (persistent). Hands the hardware switches to the root helper and starts the call recorder. */
 public class App extends Application implements SharedPreferences.OnSharedPreferenceChangeListener {
     static final String TAG = "X6711Extras";
-    static final String[] ROOT_KEYS = {"callgain", "chglimit", "bypass", "vib", "dt2w", "cardcopy", "usbdrive"};
-    private android.os.FileObserver fo; SharedPreferences prefs; private VoipRecorder rec;
+    static final String[] ROOT_KEYS = {"callgain", "chglimit", "bypass", "vib", "dt2w", "cardcopy", "usbdrive", "gameui", "gameshot"};
+    private android.os.FileObserver fo; SharedPreferences prefs; private VoipRecorder rec; SimRecorder sim;
     static App of(Context c) { return (App) c.getApplicationContext(); }
     @Override public void onCreate() {
         super.onCreate();
+        if (getProcessName().endsWith(":card")) { prefs = PreferenceManager.getDefaultSharedPreferences(this); return; }   // SD card pages: nothing else runs there
         PreferenceManager.setDefaultValues(this, R.xml.prefs, true);
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         prefs.edit().putString("usbdrive", "off").commit();   // never share the card again on its own after a restart
         prefs.registerOnSharedPreferenceChangeListener(this);
+        CardAuto.sync(this, prefs);
         File d = new File(getFilesDir(), "ctl"); d.mkdirs();
         // the helper writes one line to "status" when a switch could not be applied, for example no SD card
         fo = new android.os.FileObserver(d, android.os.FileObserver.MOVED_TO) { @Override public void onEvent(int e, String n) { if ("status".equals(n)) new android.os.Handler(getMainLooper()).post(App.this::status); } };
@@ -25,13 +27,19 @@ public class App extends Application implements SharedPreferences.OnSharedPrefer
         writeConfig();
         // the charger driver forgets direct power and the charge limit when the cable is pulled out: let the helper look again
         registerReceiver(new android.content.BroadcastReceiver() { @Override public void onReceive(Context c, android.content.Intent i) { writeConfig(); } }, new android.content.IntentFilter(android.content.Intent.ACTION_POWER_CONNECTED));
-        rec = new VoipRecorder(this);
+        Store.start(this);   // recordings left over from a crash or from before the first unlock
+        rec = new VoipRecorder(this); sim = new SimRecorder(this, rec); sim.setEnabled(prefs.getBoolean("simrec", true));
         rec.setEnabled(prefs.getBoolean("voip", true));
+        features = new Features(this); features.start(); GameUi.start(this);
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+        if (features != null && features.changed(key)) { Entries.changed(this, key); return; }
         Entries.changed(this, key);
+        if ("cardrec".equals(key) || "spacewatch".equals(key)) CardAuto.sync(this, p);
+        if ("simrec".equals(key)) sim.setEnabled(p.getBoolean("simrec", true));
         if ("voip".equals(key)) rec.setEnabled(p.getBoolean("voip", true)); else writeConfig();
     }
+    Features features;
     void status() {
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(new File(getFilesDir(), "ctl/status")))) {
             String l = r.readLine(); if (l == null) return;
@@ -39,11 +47,13 @@ public class App extends Application implements SharedPreferences.OnSharedPrefer
             android.widget.Toast.makeText(this, l, android.widget.Toast.LENGTH_LONG).show();
         } catch (Exception e) { Log.e(TAG, "status", e); }
     }
-    void stopRecording() { rec.stopByOwner(); }
+    void stopRecording() { rec.h.post(() -> { if (!sim.stopByOwner()) rec.stopByOwner(); }); }
     /** key=value lines, read by /system/bin/x6711-extras.sh, which checks every value. */
     synchronized void writeConfig() {
         StringBuilder b = new StringBuilder();
-        for (String k : ROOT_KEYS) { Object v = prefs.getAll().get(k); if (v != null) b.append(k).append('=').append(v).append('\n'); }
+        for (String k : ROOT_KEYS) { Object v = prefs.getAll().get(k); if (k.equals("bypass") && features != null && (features.watch.directPower() || features.game.directPower())) v = true; if (v != null) b.append(k).append('=').append(v).append('\n'); }
+        b.append(Features.rootLines(prefs));
+        if (features != null) b.append(features.game.rootLines());
         File d = new File(getFilesDir(), "ctl"); d.mkdirs(); File t = new File(d, "config.tmp");
         try (FileOutputStream o = new FileOutputStream(t)) { o.write(b.toString().getBytes()); o.getFD().sync(); }
         catch (Exception e) { Log.e(TAG, "config", e); return; }

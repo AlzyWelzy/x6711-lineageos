@@ -13,13 +13,16 @@ public class Entries extends ContentProvider {
         E e = new E(); e.page = page; e.group = group; e.order = order; e.key = key; e.title = title; e.summary = summary; e.sw = sw; e.words = words; ALL.add(e); return e; }
     static {
         add("sound", null, -145, "x6711_rec", "Call recording", null, false);
-        add("sound", "x6711_rec", -144, "simrec", "Record SIM calls automatically", "Saved in Recordings/Call recordings. The phone does not tell the other person. You are responsible for telling them where the law requires it.", true, "call recorder", "record call");
+        add("sound", "x6711_rec", -144, "simrec", "Record SIM calls automatically", "Works with every phone app. Saved in Recordings/Call recordings; you see a notification while it records. The phone does not tell the other person: you are responsible for that where the law requires it. Emergency calls are never recorded.", true, "call recorder", "record call");
         add("sound", "x6711_rec", -143, "voip", "Record WhatsApp calls automatically", "Both voices are saved in Recordings/Call recordings. You see a notification while it records.", true, "call recorder", "whatsapp", "record call");
         add("battery", "charging_category", 51, "bypass", "Direct power", "While plugged in, run from the charger and let the battery rest. Less heat when gaming.", true, "bypass charging", "gaming", "charger");
         add("display", "category_other", 12, "dt2w", "Double tap to wake", "Tap the dark screen twice to turn it on", true, "tap to wake", "screen on");
         add("storage", null, 150, "x6711_sd", "SD card", null, false);
         add("storage", "x6711_sd", 151, "cardcopy", "Copy new files to the SD card", "Photos, videos, recordings, music and documents, while charging. Nothing is ever deleted.", true, "backup", "photos", "sd card");
+        add("storage", "x6711_sd", 152, "cardrec", "Keep call recordings on the SD card", "Each new recording moves to the card a few minutes after the call. There it is not locked: anyone who has the card can listen to it. Without a card it stays on the phone.", true, "record call", "whatsapp", "call recorder");
+        add("storage", "x6711_sd", 154, "spacewatch", "Tell me when the phone is nearly full", "Then you can choose old photos and videos to move to the card. One reminder, not every day.", true, "free up space", "storage full", "reminder");
     }
+    static { Rows.fill(); }
     static E find(String k) { for (E e : ALL) if (e.key.equals(k)) return e; return null; }
     static void changed(Context c, String key) { for (String m : new String[]{"isChecked", "getDynamicSummary"}) c.getContentResolver().notifyChange(Uri.parse("content://" + AUTH + "/" + m + "/" + key), null); }
 
@@ -35,6 +38,8 @@ public class Entries extends ContentProvider {
         String key = x == null ? null : x.getString(S + "keyhint"); Bundle r = new Bundle();
         if (!allowed()) throw new SecurityException("not for this app");
         SharedPreferences p = App.of(getContext()).prefs;
+        if (p == null && !method.equals("getEntryData")) { r.putBoolean("set_checked_error", true); return r; }
+        Features fe = App.of(getContext()).features; Bundle own = fe == null ? null : fe.answer(method, key, x); if (own != null) return own;
         switch (method) {
             case "getEntryData":
                 if (key != null) { E e = find(key); return e == null ? null : bundle(e); }

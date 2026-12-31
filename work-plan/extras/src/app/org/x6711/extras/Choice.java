@@ -9,6 +9,15 @@ import android.widget.TextView;
 public class Choice extends Activity {
     static int[] arrays(String k) {
         switch (k == null ? "" : k) {
+            case "ring_name": return new int[]{R.array.say_n, R.array.say_v, R.string.name_h};
+            case "chg_alert": return new int[]{R.array.alert_n, R.array.alert_v, 0};
+            case "restart_idle": return new int[]{R.array.idle_n, R.array.idle_v, R.string.idle_h};
+            case "clip": return new int[]{R.array.clip_n, R.array.clip_v, 0};
+            case "dns": return new int[]{R.array.dns_n, R.array.dns_v, R.string.dns_h};
+            case "wifi_off": return new int[]{R.array.wait_n, R.array.wait_v, R.string.wifi_h};
+            case "bt_off": return new int[]{R.array.wait_n, R.array.wait_v, R.string.bt_h};
+            case "applock_grace": return new int[]{R.array.grace_n, R.array.grace_v, R.string.grace_h};
+            case "rec_keep": return new int[]{R.array.keep_n, R.array.keep_v, R.string.keep_h};
             case "callgain": return new int[]{R.array.gain_n, R.array.gain_v, R.string.gain_h};
             case "chglimit": return new int[]{R.array.limit_n, R.array.limit_v, R.string.limit_h};
             case "vib": return new int[]{R.array.vib_n, R.array.vib_v, 0};
@@ -30,6 +39,6 @@ public class Choice extends Activity {
         AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(title).setNegativeButton(android.R.string.cancel, null).setOnDismissListener(x -> finish())
             .setSingleChoiceItems(a[0], index(this, key), (x, i) -> { App.of(this).prefs.edit().putString(k, v[i]).commit(); x.dismiss(); });
         if (a[2] != 0) { TextView t = new TextView(this); t.setText(a[2]); t.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small); int p = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24, getResources().getDisplayMetrics()); t.setPadding(p, p / 3, p, 0); d.setView(t); }
-        d.show();
+        Features.guarded(this, k, title, d);
     }
 }

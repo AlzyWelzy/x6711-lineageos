@@ -18,4 +18,25 @@
         <SwitchPreference android:singleLineTitle="false" android:key="cardcopy" android:defaultValue="false" android:title="Copy photos and files to the SD card" android:summary="New photos, videos, recordings, music and documents, while charging. Nothing is ever deleted."/>
         <ListPreference android:singleLineTitle="false" android:key="usbdrive" android:defaultValue="off" android:title="Use the phone as a USB drive" android:entries="@array/usb_n" android:entryValues="@array/usb_v" android:summary="Now: %s. A computer, TV or car sees a USB stick. An .iso file can even start a computer. The phone cannot use the card meanwhile."/>
     </PreferenceCategory>
+    <SwitchPreference android:key="ring_flip" android:defaultValue="false"/>
+    <SwitchPreference android:key="ring_pocket" android:defaultValue="false"/>
+    <SwitchPreference android:key="ring_soft" android:defaultValue="false"/>
+    <SwitchPreference android:key="chg_note" android:defaultValue="false"/>
+    <SwitchPreference android:key="chg_hot" android:defaultValue="false"/>
+    <SwitchPreference android:key="g_armed" android:defaultValue="false"/>
+    <SwitchPreference android:key="g_unplug" android:defaultValue="false"/>
+    <SwitchPreference android:key="g_sim" android:defaultValue="false"/>
+    <SwitchPreference android:key="restart_weekly" android:defaultValue="false"/>
+    <EditTextPreference android:key="ring_name" android:defaultValue="off"/>
+    <EditTextPreference android:key="applock_grace" android:defaultValue="60"/>
+    <EditTextPreference android:key="dns" android:defaultValue="dns.adguard-dns.com"/>
+    <EditTextPreference android:key="chg_alert" android:defaultValue="0"/>
+    <EditTextPreference android:key="restart_idle" android:defaultValue="0"/>
+    <EditTextPreference android:key="clip" android:defaultValue="0"/>
+    <EditTextPreference android:key="wifi_off" android:defaultValue="0"/>
+    <EditTextPreference android:key="bt_off" android:defaultValue="0"/>
+    <EditTextPreference android:key="rec_keep" android:defaultValue="0"/>
+    <EditTextPreference android:key="locknow" android:defaultValue="0"/>
+    <EditTextPreference android:key="battinfo" android:defaultValue="0"/>
+    <PreferenceCategory><SwitchPreference android:key="cardrec" android:defaultValue="false"/><SwitchPreference android:key="spacewatch" android:defaultValue="false"/></PreferenceCategory>
 </PreferenceScreen>

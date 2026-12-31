@@ -1,0 +1,18 @@
+# X6711 Extras: SD card tools. Runs one job when the app asks for it.
+service x6711-cardjob /system/bin/sh /system/bin/x6711-card.sh job
+    user root
+    group root system media_rw sdcard_rw ext_data_rw ext_obb_rw
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+    oneshot
+
+service x6711-cardfix /system/bin/sh /system/bin/x6711-card.sh fix
+    user root
+    group root system media_rw sdcard_rw ext_data_rw ext_obb_rw
+    seclabel u:r:phhsu_daemon:s0
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start x6711-cardfix

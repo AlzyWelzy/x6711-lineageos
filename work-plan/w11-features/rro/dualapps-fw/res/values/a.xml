@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string-array name="cloneable_apps">
+    <item>com.whatsapp</item><item>com.whatsapp.w4b</item><item>org.telegram.messenger</item><item>org.thoughtcrime.securesms</item><item>com.instagram.android</item><item>com.facebook.katana</item>
+    <item>com.facebook.lite</item><item>com.facebook.orca</item><item>com.snapchat.android</item><item>com.twitter.android</item><item>com.discord</item><item>com.linkedin.android</item><item>com.skype.raider</item><item>com.viber.voip</item><item>jp.naver.line.android</item><item>com.truecaller</item>
+</string-array></resources>

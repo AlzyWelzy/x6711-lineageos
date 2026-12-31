@@ -1,7 +1,15 @@
 # never commit keys, firmware, images, recordings or built apps
 keys/
 backup/
-images/
+images/*
+!images/parts/
+images/parts/*
+!images/parts/compatibility_matrix.5.xml
+downloads/
+work-plan/w9-phone/rom/app/
+work-plan/w9-apps/rom/app/
+tmp-rro/
+work-plan/camfront/tmp/
 info/
 tmp/
 tmp-sim/

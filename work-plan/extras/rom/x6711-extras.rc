@@ -15,5 +15,14 @@ service x6711-chglimit /system/bin/x6711-extras.sh limit
     disabled
     oneshot
 
+# Runs only while a game with the level Maximum is in front (started and stopped by x6711-extras.sh)
+service x6711-gameboost /system/bin/x6711-extras.sh gameboost
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+    oneshot
+
 on property:sys.boot_completed=1
     start x6711-extras

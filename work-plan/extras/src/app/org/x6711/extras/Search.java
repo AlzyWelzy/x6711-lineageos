@@ -14,15 +14,15 @@ public class Search extends SearchIndexablesProvider {
             case "sound": return new String[]{"Sound and vibration", "android.settings.SOUND_SETTINGS"};
             case "display": return new String[]{"Display", "android.settings.DISPLAY_SETTINGS"};
             case "storage": return new String[]{"Storage", "android.settings.INTERNAL_STORAGE_SETTINGS"};
-            case "apps": return new String[]{"Apps", "android.settings.APPLICATION_SETTINGS"};
+            case "apps": return new String[]{"Apps", Intent.ACTION_MAIN, "com.android.settings.Settings$AppDashboardActivity"};
             case "wireless": return new String[]{"Network and internet", "android.settings.WIRELESS_SETTINGS"};
             case "connect": return new String[]{"Connected devices", "android.settings.BLUETOOTH_SETTINGS"};
-            case "more_security_privacy_settings": return new String[]{"Security and privacy", "android.settings.SECURITY_SETTINGS"};
+            case "more_security_privacy_settings": return new String[]{"More security and privacy", "com.android.settings.MORE_SECURITY_PRIVACY_SETTINGS"};
         }
         return new String[]{"Settings", "android.settings.SETTINGS"};
     }
     static void row(MatrixCursor c, String page, String key, CharSequence title, String summary, String words) {
-        String[] p = page(page); c.addRow(new Object[]{0, title, summary, summary, null, words, p[0], null, 0, p[1], "com.android.settings", null, key, -1, null, null}); }
+        String[] p = page(page); c.addRow(new Object[]{0, title, summary, summary, null, words, p[0], null, 0, p[1], "com.android.settings", p.length > 2 ? p[2] : null, key, -1, null, null}); }
     @Override public Cursor queryRawData(String[] x) {
         MatrixCursor c = new MatrixCursor(RAW);
         for (Entries.E e : Entries.ALL) if (e.sw) row(c, e.page, e.key, e.title, e.summary, String.join(",", e.words));

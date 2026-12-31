@@ -1,0 +1,10 @@
+# Runs once per start, then ends
+service x6711-noauto /system/bin/x6711-noauto.sh
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    task_profiles ProcessCapacityLow
+    disabled
+    oneshot
+on property:sys.boot_completed=1
+    start x6711-noauto

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alarms and reminders may show a notification. Photos is the gallery: same three rights as in default-permissions-google.xml, whose entry names the older signing key.
+     Everything else is asked for by the app. Can be changed in Settings. -->
+<exceptions>
+    <exception package="com.google.android.deskclock"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.google.android.calendar"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.google.android.apps.photos"><permission name="android.permission.ACCESS_MEDIA_LOCATION" fixed="false"/><permission name="android.permission.READ_MEDIA_IMAGES" fixed="false"/><permission name="android.permission.READ_MEDIA_VIDEO" fixed="false"/></exception>
+</exceptions>
