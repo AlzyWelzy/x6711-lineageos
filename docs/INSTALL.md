@@ -61,7 +61,7 @@ The script copies the image, compares its checksum on the phone, installs it and
 
 **After the first start**
 
-1. Go through the setup. Use Wi-Fi.
+1. Go through the setup. Use Wi-Fi: mobile data is off in a new system. Switch it on later in *Settings > Network & internet*.
 2. Restart once more. The script already keeps the new system on. Calls only work after this extra restart.
 3. Test what matters to you: calls in both directions, SMS, mobile data, Wi-Fi, Bluetooth, camera, fingerprint, GPS.
 
