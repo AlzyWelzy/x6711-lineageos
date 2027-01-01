@@ -17,8 +17,14 @@ def comps(f):
 def apk(d): return f"{W}/rom/app/{d}/{d}.apk"
 APPS = {"Chrome": ("com.android.chrome", "com.google.android.apps.chrome.Main"), "GboardPrebuilt": (GP + "inputmethod.latin", None), "Photos": (GP + "apps.photos", GP + "apps.photos.home.HomeActivity"),
         "CalendarGooglePrebuilt": (GP + "calendar", "com.android.calendar.AllInOneActivity"), "PrebuiltDeskClockGoogle": (GP + "deskclock", "com.android.deskclock.DeskClock"),
-        "CalculatorGooglePrebuilt": (GP + "calculator", "com.android.calculator2.Calculator"), "YouTubeMusicPrebuilt": (GP + "apps.youtube.music", GP + "apps.youtube.music.activities.MusicActivity"),
-        "FilesPrebuilt": (GP + "apps.nbu.files", GP + "apps.nbu.files.home.HomeActivity"), "WebViewGoogle": (GP + "webview", None)}
+        "CalculatorGooglePrebuilt": (GP + "calculator", "com.android.calculator2.Calculator"), "FilesPrebuilt": (GP + "apps.nbu.files", GP + "apps.nbu.files.home.HomeActivity"), "WebViewGoogle": (GP + "webview", None)}
+NEW = {"YouTube": GP + "youtube", "PrebuiltGmail": GP + "gm", "Maps": GP + "apps.maps", "Drive": GP + "apps.docs", "Velvet": GP + "googlequicksearchbox", "GoogleKeepPrebuilt": GP + "keep", "MeetPrebuilt": GP + "apps.tachyon", "RecorderPrebuilt": GP + "apps.recorder",
+       "TranslatePrebuilt": GP + "apps.translate", "AuthenticatorPrebuilt": GP + "apps.authenticator2", "GeminiPrebuilt": GP + "apps.bard", "GooglePayIndia": GP + "apps.nbu.paisa.user", "FindHubPrebuilt": GP + "apps.adm", "GoogleLens": "com.google.ar.lens", "WalletPrebuilt": GP + "apps.walletnfcrel"}
+HIDE = {GP + "apps.wallet.GooglePayActivity": GP + "apps.walletnfcrel"}   # second icon of Wallet, called "Google Pay"; Wallet itself hides one of the two only when it is opened
+def start(d):
+    """the one enabled start page of an app"""
+    c = [k for k, v in comps(apk(d)).items() if v[0].startswith("activity") and A + "action.MAIN" in v[1] and A + "category.LAUNCHER" in v[2] and v[4] in (None, "true") and k not in HIDE]; print("  start page", d, c); assert len(c) == 1, (d, c); return c[0]
+APPS |= {d: (p, start(d)) for d, p in NEW.items()}
 C = {}
 for d, (p, act) in APPS.items():
     i = info(apk(d)); assert i["pkg"] == p and i["verified"], (d, i["pkg"]); C[p] = comps(apk(d))
@@ -30,7 +36,7 @@ assert "android.service.dreams.DreamService" in clock["com.android.deskclock.Scr
 assert GP + "calendar.dynamic_icons" in C[GP + "calendar"]["com.android.calendar.AllInOneActivity"][3]
 assert "android.view.InputMethod" in C[GP + "inputmethod.latin"]["com.android.inputmethod.latin.LatinIME"][1]
 # --- home screen: same places as the LineageOS layout, but only apps that exist
-L = {k: APPS[d] for k, d in (("chrome", "Chrome"), ("photos", "Photos"), ("cal", "CalendarGooglePrebuilt"), ("clock", "PrebuiltDeskClockGoogle"), ("calc", "CalculatorGooglePrebuilt"), ("music", "YouTubeMusicPrebuilt"), ("files", "FilesPrebuilt"))}
+L = {k: APPS[d] for k, d in (("chrome", "Chrome"), ("photos", "Photos"), ("cal", "CalendarGooglePrebuilt"), ("clock", "PrebuiltDeskClockGoogle"), ("calc", "CalculatorGooglePrebuilt"), ("youtube", "YouTube"), ("gmail", "PrebuiltGmail"), ("maps", "Maps"), ("files", "FilesPrebuilt"))}
 L["play"] = ("com.android.vending", "com.android.vending.AssetBrowserActivity"); L["settings"] = ("com.android.settings", "com.android.settings.Settings")
 U = {"phone": ["#Intent;action=android.intent.action.DIAL;end", "tel:123", "#Intent;action=android.intent.action.CALL_BUTTON;end"],
      "sms": ["#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MESSAGING;end", "sms:", "smsto:", "mms:", "mmsto:"],
@@ -47,8 +53,8 @@ def layout(cols, rows, hot, icons):
     for n, k in enumerate(icons): x += item(k, f'launcher:screen="0" launcher:x="{n % cols}" launcher:y="{rows - need + n // cols}"')
     return x + "</favorites>\n"
 H3 = ["phone", "sms", "camera"]; H4 = ["phone", "sms", "chrome", "camera"]; H5 = ["phone", "sms", "contacts", "chrome", "camera"]
-I9 = ["clock", "calc", "settings", "cal", "music", "files", "photos", "play", "chrome"]; I8 = ["cal", "clock", "calc", "settings", "photos", "music", "files", "play"]
-G = {"3x6": (3, 6, H3, I9), "4x5": (4, 5, H4, I8), "5x5": (5, 5, H5, I8), "5x6": (5, 6, H5, I8), "5x7": (5, 7, H5, I8), "6x5": (6, 5, H5, I8), "6x6": (6, 6, H5, I8), "7x3": (7, 3, H5, I8), "8x3": (8, 3, H5, I8)}
+I9 = ["clock", "calc", "settings", "cal", "youtube", "files", "photos", "play", "chrome"]; I8 = ["cal", "clock", "calc", "settings", "photos", "youtube", "files", "play"]; I10 = I8[:4] + ["photos", "youtube", "gmail", "maps", "files", "play"]
+G = {"3x6": (3, 6, H3, I9), "4x5": (4, 5, H4, I8), "5x5": (5, 5, H5, I10), "5x6": (5, 6, H5, I10), "5x7": (5, 7, H5, I10), "6x5": (6, 5, H5, I10), "6x6": (6, 6, H5, I10), "7x3": (7, 3, H5, I10), "8x3": (8, 3, H5, I10)}
 CAL = f"{GP}calendar/{APPS['CalendarGooglePrebuilt'][1]}"; CLK = f"{GP}deskclock/{APPS['PrebuiltDeskClockGoogle'][1]}"; ICON = {"calendar_component_name": CAL, "clock_component_name": CLK}
 OV = {"X6711GoogleAppsOverlay": ("android", {"config_systemGallery": GP + "apps.photos", "config_dreamsDefaultComponent": GP + "deskclock/com.android.deskclock.Screensaver", "config_defaultBrowser": "com.android.chrome", "default_browser": "com.android.chrome"},
                                  {"config_disabledUntilUsedPreinstalledImes": [GP + "inputmethod.latin"]}, {}, IMG + "/framework/framework-res.apk"),
@@ -74,12 +80,18 @@ for n, (target, strs, arrs, xmls, tf) in OV.items():
     r(BT + "/apksigner", "sign", "--key", K + ".pk8", "--cert", K + ".x509.pem", "--min-sdk-version", "37", "--v4-signing-enabled", "false", "--out", f"{W}/rom/overlay/{n}.apk", t + "/a.apk"); print("built", n)
 # --- package rules
 UT = {"com.android.chrome": ["FULL", "android.os.usertype.profile.MANAGED", "android.os.usertype.profile.PRIVATE"], GP + "webview": ["SYSTEM", "FULL", "PROFILE"],
-      GP + "inputmethod.latin": ["FULL"] + ["android.os.usertype.profile." + x for x in ("CLONE", "MANAGED", "PRIVATE", "SUPERVISING")], GP + "deskclock": ["FULL"], **{GP + x: ["FULL", "android.os.usertype.profile.MANAGED"] for x in ("apps.photos", "calendar", "calculator", "apps.youtube.music", "apps.nbu.files")}}
+      GP + "inputmethod.latin": ["FULL"] + ["android.os.usertype.profile." + x for x in ("CLONE", "MANAGED", "PRIVATE", "SUPERVISING")], GP + "deskclock": ["FULL"], **{GP + x: ["FULL", "android.os.usertype.profile.MANAGED"] for x in ("apps.photos", "calendar", "calculator")}, GP + "apps.nbu.files": ["FULL", "android.os.usertype.profile.MANAGED", "android.os.usertype.profile.PRIVATE"], **{p: ["FULL", "android.os.usertype.profile.MANAGED"] for p in NEW.values()}}
 assert set(UT) == {p for p, _ in APPS.values()}
-x = '<?xml version="1.0" encoding="utf-8"?>\n<!-- X6711: Google apps in place of the LineageOS ones.\n     Android 17 leaves preinstalled apps "stopped" (no background work at all) until they are first opened. That is kept for Chrome, Photos, YouTube Music,\n     Files and Calculator. Keyboard, alarms and calendar reminders must work without being opened first. User types: same as on Google\'s own Android 17 image. -->\n<config>\n'
+x = '<?xml version="1.0" encoding="utf-8"?>\n<!-- X6711: Google apps in place of the LineageOS ones.\n     Android 17 leaves preinstalled apps "stopped" (no background work at all) until they are first opened. That is kept for all others, so they cost nothing until they are used:\n     Chrome, Photos, Files, YouTube, Gmail, Maps... Keyboard, alarms and calendar reminders must work without being opened first. User types: same as on Google\'s own Android 17 image. -->\n<config>\n'
 for p in ("inputmethod.latin", "deskclock", "calendar"): x += f'    <initial-package-state package="{GP}{p}" stopped="false"/>\n'
 x += f'    <allow-in-power-save package="{GP}deskclock"/>\n'
 for p, u in UT.items(): x += f'    <install-in-user-type package="{p}">' + "".join(f'<install-in user-type="{i}"/>' for i in u) + "</install-in-user-type>\n"
+# One Files icon: Android's own file picker stays (every app uses it to choose and save files), its icon is hidden, as on Google's phones. Google Files takes over "Downloads".
+assert A + "action.VIEW_DOWNLOADS" in str(C[GP + "apps.nbu.files"])
+x += '    <component-override package="com.android.documentsui"><component class=".LauncherActivity" enabled="false"/><component class=".ViewDownloadsActivity" enabled="false"/></component-override>\n'
+for c_, p_ in HIDE.items(): x += f'    <component-override package="{p_}"><component class="{c_}" enabled="false"/></component-override>\n'
+# Google Recorder starts only when this is declared
+x += '    <feature name="com.google.android.feature.PIXEL_2017_EXPERIENCE"/>\n'
 open(W + "/rom/xml/sysconfig-x6711-googleapps.xml", "w").write(x + "</config>\n")
 D = {GP + "deskclock": ["android.permission.POST_NOTIFICATIONS"], GP + "calendar": ["android.permission.POST_NOTIFICATIONS"],
      GP + "apps.photos": ["android.permission." + x for x in ("ACCESS_MEDIA_LOCATION", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO")]}

@@ -17,7 +17,8 @@ udc_up() { # Android usually reconnects USB by itself within a second; help only
 ms_on() { # $1 = disk or file, $2 = 1 read only. The function can only be added in the short moment while USB is disconnected.
     mkdir -p $M && echo "" > $M/lun.0/file; echo "$2" > $M/lun.0/ro && echo 1 > $M/lun.0/removable && printf '%s\n' "$1" > $M/lun.0/file || return 1
     k=0; r=1; while [ $k -lt 5 ] && [ $r != 0 ]; do echo none > $G/UDC; ln -s $M $G/configs/b.1/x6711ms 2>/dev/null; r=$?; k=$((k + 1)); [ $r = 0 ] || sleep 2; done
-    udc_up; return $r
+    udc_up; [ -n "$(cat $G/UDC)" ] || { r=1; log "usb: the controller did not take the drive"; }   # no connection = the computer sees nothing: say so instead of "on"
+    return $r
 }
 ms_off() { if [ -L $G/configs/b.1/x6711ms ]; then echo none > $G/UDC; rm -f $G/configs/b.1/x6711ms; udc_up; fi; echo "" > $M/lun.0/file; rmdir $M; }
 usb_off() { [ -d $M ] || return 0; ms_off; for v in $(sm list-volumes public | awk '$2=="unmounted"{print $1}'); do sm mount "$v"; done; log "usb drive off"; }
@@ -36,6 +37,16 @@ usb_iso() { # the newest disc or disk image in Download, always read only
     usb_off
     f=$(ls -t /data/media/0/Download/*.iso /data/media/0/Download/*.ISO /data/media/0/Download/*.img 2>/dev/null | head -n 1); [ -f "$f" ] || { tell "usbdrive=off No .iso or .img file in the Download folder"; return; }
     if ms_on "$f" 1; then tell "USB drive: ${f##*/}"; else usb_off; tell "usbdrive=off This file could not be used as a USB drive"; fi
+}
+
+new_build() { # once after each system update: rights that a newer version of this app needs, and no old app list. Rights the owner refused stay refused.
+    m=/data/misc/x6711/build; b=$(stat -c %s-%Y /system/product/priv-app/X6711Extras/X6711Extras.apk); [ "$(cat $m 2>/dev/null)" != "$b" ] || return 0
+    d=$(dumpsys package org.x6711.extras)
+    for p in $(grep -o 'permission name="[^"]*"' /system/product/etc/default-permissions/default-permissions-org.x6711.extras.xml | cut -d'"' -f2); do
+        l=$(echo "$d" | grep -m 1 "$p: granted=false") || continue
+        case "$l" in *USER_SET*|*USER_FIXED*|*POLICY_FIXED*|*ONE_TIME*) ;; *) pm grant org.x6711.extras "$p" </dev/null >/dev/null 2>&1; log "right after update: $p rc=$?";; esac
+    done
+    rm -rf /data/system/package_cache/*; mkdir -p ${m%/*} && echo "$b" > $m; log "new build $b"
 }
 
 number() { v=$(val "$1"); case "$v" in ''|*[!0-9]*) v=0;; esac; }   # digits only, anything else counts as 0
@@ -204,6 +215,6 @@ case "$1" in
         esac;;
     watch) mkdir -p $RUN; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive
         i=0; while [ ! -f "$CTL/config" ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
-        apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
+        new_build; apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
         exec inotifyd "$0" "$CTL:y";;
 esac

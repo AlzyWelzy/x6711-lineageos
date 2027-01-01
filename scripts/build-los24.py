@@ -170,7 +170,7 @@ if GOOGLE:
     gf = []
     for l in open(WG + "/SHA256SUMS"):
         h_, n_ = l.split(); assert hashlib.file_digest(open(f"{WG}/{n_}", "rb"), "sha256").hexdigest() == h_, "changed file " + n_; gf.append(n_)
-    assert sorted(gf) == sorted(os.path.relpath(os.path.join(a, f), WG) for a, _, c in os.walk(WG) for f in c if f != "SHA256SUMS") and len({n.split("/")[1] for n in gf if n.startswith("app/")}) == 9
+    assert sorted(gf) == sorted(os.path.relpath(os.path.join(a, f), WG) for a, _, c in os.walk(WG) for f in c if f != "SHA256SUMS") and len({n.split("/")[1] for n in gf if n.startswith("app/")}) == 23
     # room: the apps need about 1 GB more than the image has; grown here so the truncate value at the top can stay. The last step shrinks the image again.
     need = sum(os.path.getsize(f"{WG}/{n}") for n in gf) + (900 << 20); fb = int(re.search(r"(?m)^Free blocks:\s+(\d+)", run("dumpe2fs", "-h", T).decode()).group(1)) * 4096
     if fb < need: run("e2fsck", "-fy", T, ok=(0, 1)); run("truncate", "-s", str((os.path.getsize(T) + need - fb + 4095) // 4096 * 4096), T); run("resize2fs", T)
@@ -183,7 +183,9 @@ if GOOGLE:
                 if not exists(AG + "/" + "/".join(c[:i])): mkdir(AG + "/" + "/".join(c[:i]), PHD)
         put(q, open(f"{WG}/{n}", "rb").read(), {"app": PHA, "overlay": PG + "/overlay/GmsOverlay.apk", "xml": XL}[k])
     # the replaced apps with their precompiled code. GoogleCalendarSyncAdapter: the same sync service is inside Google Calendar
-    for d in ("Jelly", "LatinIME", "Glimpse", "Etar", "DeskClock", "ExactCalculator", "Twelve", "webview", "GoogleCalendarSyncAdapter"): rmtree(AG + "/" + d)
+    for d in ("Jelly", "LatinIME", "Glimpse", "Etar", "DeskClock", "ExactCalculator", "Twelve", "webview", "GoogleCalendarSyncAdapter", "Recorder"): rmtree(AG + "/" + d)   # Recorder: Google's own takes over (owner, 1 Jan 2027)
+    rmtree("/system/system_ext/priv-app/AudioFX"); dw(["rm /system/system_ext/etc/permissions/AudioFX.xml"]); assert not exists("/system/system_ext/etc/permissions/AudioFX.xml")   # the owner does not want it
+    FS = open(R + "/work-plan/w14-apps/snippet-fm.sh").read(); s = get(RW).decode(); k = "\nx6711_call_volume\n"; assert s.count(k) == 1 and "x6711_no_fm" not in s; s = s.replace(k, k + FS); run("sh", "-n", input=s.encode()); put(RW, s.encode(), RW)
     # their overlays, rules and keyboard libraries
     SG = PG + "/etc/sysconfig"
     for q in (PG + "/overlay/GlimpseFrameworksBaseOverlay.apk", PG + "/overlay/LatinIME__lineage_arm64_bgN4__auto_generated_rro_product.apk",
@@ -210,7 +212,7 @@ if GOOGLE:
     for n in gf:
         if n.startswith("app/"): assert exists(PG + "/" + n), n
     assert exists(PG + "/overlay/treble-overlay-highpriomisc.apk")   # its list names com.google.android.webview first
-    assert all(exists(p) for p in (AG + "/Aperture", AG + "/Recorder", "/system/priv-app/CalendarProvider", "/system/system_ext/priv-app/Launcher3QuickStep"))
+    assert all(exists(p) for p in (AG + "/Aperture", AG + "/RecorderPrebuilt", "/system/priv-app/CalendarProvider", "/system/system_ext/priv-app/Launcher3QuickStep"))
 # --- tuning
 B = "/system/build.prop"; b = get(B).decode(); PB = "/system/product/etc/build.prop"; p = get(PB).decode(); EB = "/system/system_ext/etc/build.prop"; e = get(EB).decode()
 add = ["# X6711 tuning (see info/tuning-decisions.md)", "persist.vendor.swapfile_enable=false", "dalvik.vm.dex2oat-threads=6", "dalvik.vm.dex2oat-cpu-set=0,1,2,3,4,5",
@@ -225,6 +227,9 @@ add = ["# X6711 tuning (see info/tuning-decisions.md)", "persist.vendor.swapfile
        # no settings presets from the internet; Google ad measurement locked off
        "ro.system.treble.presets=https://127.0.0.1/", "debug.adservices.global_kill_switch=true"]
 p = setprop(p, "ro.com.android.dataroaming", "false")
+# every build gets its own mark: rw-system.sh then tells Android about an update, so its upgrade steps run
+N_ = re.search(r'versionCode="(\d+)"', open(XE + "/AndroidManifest.xml").read()).group(1); fp = re.search(r"(?m)^ro.system.build.fingerprint=(.*)$", b).group(1); assert fp.count("/eng.error4:") == 1
+b = setprop(b, "ro.system.build.fingerprint", fp.replace("/eng.error4:", f"/x6711.{N_}:"))
 p = setprop(p, "pm.dexopt.bg-dexopt", "speed-profile")   # stock value; the GSI compiles every app completely each night
 if MODE == "test":
     b = setprop(setprop(b, "ro.debuggable", "1"), "ro.force.debuggable", "1"); e = setprop(e, "ro.adb.secure", "0")

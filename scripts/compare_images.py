@@ -50,7 +50,7 @@ import json
 if len(sys.argv) > 4:   # EXPECT.json: {"content": [...], "added": [...], "removed_prefix": [...]}
     x = json.load(open(sys.argv[4])); want = sorted(x["content"]); add = sorted(x["added"]); pre = tuple(x["removed_prefix"])
     gone = set(ma) - set(mb); extra = sorted(p for p in gone if not p.startswith(pre)); missed = [q for q in pre if not any(p.startswith(q) for p in gone)]
-    still = [p for p in mb if p.startswith(pre)]
+    still = [p for p in mb if p.startswith(pre) and p not in add]
     real_dc = sorted(p for p in dc if p in mb)
     print("unexpected removals:", extra or "none", "| not removed:", still or missed or "none", "| unexpected content changes:", sorted(set(real_dc) ^ set(want)) or "none")
     ok = real_dc == want and not dm and not extra and not still and not missed and sorted(set(mb) - set(ma)) == add and lab <= sum(1 for m in ma.values() if not any("security.selinux" in e for e in m[6])) and len(ha) >= reg > 1000

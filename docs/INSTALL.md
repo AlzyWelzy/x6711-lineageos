@@ -7,7 +7,7 @@ Read the whole page once before you begin.
 | Way | What it does | Erases your phone? | Tested? |
 |---|---|---|---|
 | [A. Temporary system](#a-temporary-system-try-it-first) | Runs next to the stock system. A restart can bring stock back | Unlocking does; the installation itself does not | Yes, on one phone |
-| [B. Permanent system](#b-permanent-system) | Replaces the stock system | Yes | **No.** The steps follow from the partition layout; nobody has run them yet |
+| [B. Permanent system](#b-permanent-system) | Replaces the stock system | Yes | **No.** The script was only tested against a simulated phone and a copy of the partition layout |
 
 Start with A. Go to B only when calls, camera, Wi-Fi and everything else you need work in A.
 
@@ -80,66 +80,55 @@ If the new system does not start: hold the power button for about 15 seconds. Th
 
 ## B. Permanent system
 
-> **Not tested yet.** The commands below follow from this phone's partition table. Do this only if you can restore the stock firmware yourself. If the temporary system is still installed, run `adb shell gsi_tool disable` first; step 4 removes the rest of it.
+> **Not tested on a real phone yet.** `scripts/permanent.sh` was tested against a simulated phone and a copy of this phone's partition table. Use it only if you have the complete stock firmware of your exact build.
 
-You need these files from **your own** stock firmware: `vbmeta_b.img`, `system_b.img` and `product_b.img` (and better all others). Use the build that is on your phone.
+Put these files of **your own** stock firmware into the folder `restore/`, with a `SHA256SUMS` file: `vbmeta_b`, `system_b`, `system_ext_b`, `product_b`, `vendor_b`, `boot_b`, `vendor_boot_b`, `dtbo_b`, `vbmeta_system_b`, `vbmeta_vendor_b` (each `.img`). The script supports slot b only and stops on slot a.
 
-1. Start the bootloader and check the phone:
-
-   ```sh
-   adb reboot bootloader
-   fastboot getvar unlocked         # yes
-   fastboot getvar current-slot     # b in this example; if it says a, use _a everywhere below
-   ```
-
-2. Switch off the check of the stock system. This writes your own `vbmeta` back with the check turned off:
+1. Use the temporary system (A) for some days first. Calls in both directions must work.
+2. Try the keys to fastboot once (next section), so that you know them before you need them.
+3. Copy your files off the phone. Remove the Google account and the screen lock. An SD card that is joined with the phone storage must be formatted as portable storage first.
+4. Look, without changing anything, then install:
 
    ```sh
-   fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_b.img
+   bash scripts/permanent.sh check
+   bash scripts/permanent.sh install     # asks you to type ERASE; erases the phone
    ```
 
-3. Make room and write the system. The image is about 3.5 GB; the stock system partition has 1 GB, so the stock `product` partition has to go:
+5. The first start can take 10 minutes. At the page *Hello*, **before** the setup, restart the phone once (hold Power and Volume Up). Calls need this restart, and it shows that the storage opens again.
+6. After the setup, with USB debugging on: `bash scripts/permanent.sh verify`.
 
-   ```sh
-   fastboot reboot fastboot                         # wait for the "fastbootd" screen
-   fastboot getvar is-userspace                     # yes
-   fastboot delete-logical-partition product_b-cow  # left over from an update; an error is fine if it is not there
-   fastboot delete-logical-partition product_b
-   fastboot flash system_b images/rom-los24-final/system.img
-   ```
+Do not replace the script with single `fastboot` commands. A raw, emptied `metadata` partition makes the new system lose the key of its storage at the next restart. The script writes a prepared one.
 
-4. Erase the user data: `fastboot reboot recovery`, then choose *Wipe data / factory reset*, then restart.
-5. The first start takes some minutes. After the setup, restart once more so that calls work.
+### Keys to fastboot
+
+1. Hold Power for about 15 seconds, until the phone is off.
+2. Hold Volume Up and Power until the logo appears.
+3. If a robot with "No command" appears: hold Power and press Volume Up once.
+4. Choose "Reboot to bootloader" or "Enter fastboot" with the volume keys, confirm with Power.
+   A dark screen may already be fastboot: run `fastboot devices`.
+
+If the system does not start, wait 10 minutes, go to fastboot with these keys, and run `bash scripts/permanent.sh restore`.
 
 **Never do this:** lock the bootloader, use `--slot all`, use `set_active`, or write `preloader`, `lk`, `nvram`, `nvdata`, `nvcfg`, `persist`, `protect1`, `protect2`, `proinfo` or `seccfg`. Those partitions hold the start code, the IMEI and the calibration of your own phone.
 
 ## Update to a newer build
 
 - **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files or apps there; save them, then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
-- **Permanent system:** repeat step 3 without the two `delete` commands. Your data stays. Do not do this when the new build has an older Android version or security date. As with the rest of B, this is not tested yet.
+- **Permanent system:** `bash scripts/permanent.sh update`. Your data stays. Do not do this when the new build has an older Android version or security date. As with the rest of B, this is not tested yet.
 
 There are no automatic updates. Do not use the update page in *Treble settings*: it would install a different image, without the changes for this phone.
 
 ## Back to stock
 
 - **From A:** open the notification *Dynamic System Updates* and tap **Restart**, or run `adb shell gsi_tool disable` and restart. In stock, `adb shell gsi_tool wipe` gives the space back.
-- **From B:** this erases the phone.
-
-  ```sh
-  adb reboot bootloader
-  fastboot flash vbmeta_b vbmeta_b.img
-  fastboot reboot fastboot
-  fastboot flash system_b system_b.img
-  fastboot create-logical-partition product_b 0
-  fastboot flash product_b product_b.img
-  fastboot reboot recovery          # Wipe data / factory reset, then restart
-  ```
+- **From B:** `bash scripts/permanent.sh restore`. This erases the phone. It also works when Android no longer starts: bring the phone to fastboot with the [keys](#keys-to-fastboot) first. Not tested on a real phone yet.
 
 ## Problems
 
 | Problem | What to do |
 |---|---|
 | Calls end at once or have no sound right after the first setup | Restart once more |
+| The setup shows "Something went wrong" at the Google sign-in | Go back one page and try again |
 | The script says "phone holds things to save first" | Save the listed files, then use `FORCE=1` |
 | "STOP: a temporary system with its own data is on the phone" | Start that system and save your files, or use `FORCE=1` to erase it |
 | "STOP: stock Android 14 did not answer" | Check the cable and the USB debugging question on the phone. Older stock: update it to Android 14 first |
@@ -148,6 +137,6 @@ There are no automatic updates. Do not use the update page in *Treble settings*:
 | "Open files on a computer" does not open in the browser | Many routers keep Wi-Fi devices apart ("AP isolation", "client isolation"). Switch that off in the router, or use the phone's hotspot |
 | A banking app does not start | Expected on an unlocked phone; there is no fix here |
 | The phone restarts into stock by itself | The temporary system failed to start, or it was not kept on: `adb shell gsi_tool enable` |
-| B: the phone stays at the logo for more than 10 minutes | Hold power and volume up, choose recovery, erase user data again. If that does not help, go back to stock |
+| B: the phone stays at the logo for more than 10 minutes | Go to fastboot with the [keys](#keys-to-fastboot) and run `bash scripts/permanent.sh restore` |
 
 Please open an issue with: your build number, way A or B, the step, and the exact message. Remove phone numbers, IMEI and account names from logs before you post them.

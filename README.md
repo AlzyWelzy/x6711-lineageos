@@ -30,7 +30,7 @@ Every switch sits on the normal Settings page it belongs to, and Settings search
 | Privacy | App lock, theft and SIM alarm, no power menu while locked, two WhatsApp accounts | Built |
 | Privacy | Ad blocking in all apps, automatic restart, nothing runs while the switches are off | Tested |
 | Speed | Faster file access (140 to 690 MB/s on the test phone), apps compiled once after the setup | Tested |
-| Cleanup | Unused system modules, partner tracking and usage statistics removed; the Play Store cannot install partner apps by itself | Tested, except the last point on a new installation |
+| Cleanup | Unused system modules, partner tracking and usage statistics removed; neither the phone maker's app list nor the Play Store's own choice is installed during the setup | Tested with a complete online setup without an account |
 
 "Built" means: it compiles, its laptop tests pass and its page opens on the phone, but nobody has proven the effect in daily use.
 
