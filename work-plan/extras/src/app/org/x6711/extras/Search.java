@@ -15,7 +15,9 @@ public class Search extends SearchIndexablesProvider {
             case "display": return new String[]{"Display", "android.settings.DISPLAY_SETTINGS"};
             case "storage": return new String[]{"Storage", "android.settings.INTERNAL_STORAGE_SETTINGS"};
             case "apps": return new String[]{"Apps", Intent.ACTION_MAIN, "com.android.settings.Settings$AppDashboardActivity"};
+            case "system": return new String[]{"System", Intent.ACTION_MAIN, "com.android.settings.Settings$SystemDashboardActivity"};
             case "wireless": return new String[]{"Network and internet", "android.settings.WIRELESS_SETTINGS"};
+            case "notifications": return new String[]{"Notifications", "android.settings.NOTIFICATION_SETTINGS"};
             case "connect": return new String[]{"Connected devices", "android.settings.BLUETOOTH_SETTINGS"};
             case "more_security_privacy_settings": return new String[]{"More security and privacy", "com.android.settings.MORE_SECURITY_PRIVACY_SETTINGS"};
         }

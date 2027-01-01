@@ -31,11 +31,11 @@ final class GameMoreLogic {
     static boolean coolStart(boolean plugged, int temp, int percent) { return plugged && temp >= HOT && temp < 800 && percent >= LOW; }
     static boolean coolOn(boolean plugged, int temp, int percent, long now, long end) { return plugged && temp > COOL && temp < 800 && percent >= LOW && now < end; }
 
-    /** Held volume keys. The system sends a held key here instead of changing the volume, so the key that is not used for wiping has to change it. */
+    /** Held volume keys. The system sends a held key here instead of changing the volume, so the key that is not chosen has to change it. WIPE stands for whatever the owner chose, once per hold. */
     static final class Keys {
         static final int NOTHING = 0, WIPE = 1, LOUDER = 2, QUIETER = 3; private boolean done;
         int key(boolean down, int repeat, boolean up, boolean wipeUp) {
-            if (!down) { done = false; return NOTHING; }
+            if (!down) { if (up == wipeUp) done = false; return NOTHING; }
             if (up != wipeUp) return up ? LOUDER : QUIETER;
             if (repeat == 0) { done = false; return NOTHING; } if (done) return NOTHING; done = true; return WIPE; }
     }

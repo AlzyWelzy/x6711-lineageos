@@ -5,6 +5,8 @@ CTL=${X6711_CTL:-/data/user_de/0/org.x6711.extras/files/ctl}; CHG=/sys/devices/p
 G=/config/usb_gadget/g1; RUN=/mnt/phh; M=$G/functions/mass_storage.x6711
 val() { sed -n "s/^$1=//p" "$CTL/config" 2>/dev/null | head -n 1; }
 log() { /system/bin/log -t x6711-extras "$*"; }
+NL='
+'
 w() { [ -e "$2" ] && echo "$1" > "$2" 2>/dev/null; log "$2 <- $1 rc=$?"; }
 hw() { [ "$(cat "$2" 2>/dev/null)" = "$1" ] || w "$1" "$2"; }   # compares with the hardware: the charger driver clears its switches when the cable is pulled out
 tell() { # the folder belongs to the app: never write or chown through a link that somebody put there
@@ -33,6 +35,10 @@ usb_on() { # $1 = 1 read only, 0 read and write
     if ms_on "$b" "$1"; then tell "The SD card is now a USB drive"; else usb_off; tell "usbdrive=off The USB drive could not be started"; fi
 }
 
+usb_turn() { # in the background: a full or slow card can take minutes, and no other switch may wait for it. One at a time; the last wish counts.
+    mkdir $RUN/x6711_usbbusy 2>/dev/null || return 0; u=
+    while v=$(cat $RUN/x6711_usbdrive 2>/dev/null); [ "$v" != "$u" ]; do u=$v; timeout 300 sh "$0" usb "$v" || tell "usbdrive=off The USB drive did not answer. Try again"; done
+    rmdir $RUN/x6711_usbbusy; [ "$(cat $RUN/x6711_usbdrive 2>/dev/null)" = "$u" ] || usb_turn; }
 usb_iso() { # the newest disc or disk image in Download, always read only
     usb_off
     f=$(ls -t /data/media/0/Download/*.iso /data/media/0/Download/*.ISO /data/media/0/Download/*.img 2>/dev/null | head -n 1); [ -f "$f" ] || { tell "usbdrive=off No .iso or .img file in the Download folder"; return; }
@@ -58,8 +64,21 @@ features_apply() { # forget copied text, SIM guard, battery health page
     number battinfo; changed battinfo "$v" && [ "$v" != 0 ] && { # the folder belongs to the app: as in tell(), never write or chown through a link
         t=$CTL/batt.tmp; rm -rf "$t"; ( set -C; printf 'health=%s\ncycles=%s\n' "$(cat $CHG/battery_health_percent 2>/dev/null)" "$(cat $CHG/tran_battery_cycle 2>/dev/null)" > "$t" ) 2>/dev/null \
             && { chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/batt"; }; }
+    number diary; changed diary "$v" && [ "$v" != 0 ] && { diary_out </dev/null >/dev/null 2>&1 & }   # takes some seconds: the switches must not wait
     return 0
 }
+diary_out() { # the page Battery health is open: from Android's own notes only level, cable, heat, voltage, screen, and the number of the app that kept the phone awake
+    t=$CTL/diary.tmp; rm -rf "$t"; ( set -C; { timeout 60 dumpsys -t 70 batterystats -c --history 2>/dev/null; echo "end $?"; } | awk -F, '
+        $1 == "end 0" { ok = 1 }
+        $2 == "hsp" { u[$3] = $4; next }
+        $2 != "h" { next }
+        { n = split($3, a, ":"); t += a[1]; if (n > 1) { if (a[2] == "RESET") print t, "START"; if ($3 ~ /TIME:/) print t, "TIME", a[n]; else if (a[2] == "START" || a[2] == "SHUTDOWN") print t, a[2]; next }
+          o = ""; for (i = 4; i <= NF; i++) { k = $i
+            if (k ~ /^B[lptv]=/ || k ~ /^[+-][Sr]$/) o = o " " k
+            else if (k ~ /^-w/) o = o " -w"
+            else if (k ~ /^[+]?w=[0-9]+$/) { sub(/^[+]?w=/, "", k); o = o " w=" (k in u ? u[k] : 1000) } }
+          if (o != "") print t o }
+        END { exit !ok }' > "$t" ) 2>/dev/null && [ -s "$t" ] || { rm -rf "$t"; return 0; }; chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/diary"; }
 
 # ---- games. Every value is checked here again; anything unknown counts as "off". What outlives a restart is written down in /metadata first.
 GUNDO=/metadata/phh; GQ=$RUN/x6711_gameq
@@ -80,7 +99,7 @@ gamenet_do() { # $1 = numbers with commas: the game and the chat apps
     mkdir -p $GUNDO && echo "$was$ids" > $GUNDO/x6711_gamenet || return
     for u in $ids; do cmd netpolicy add restrict-background-whitelist "$u" >/dev/null 2>&1; done
     [ $was = on ] || cmd netpolicy set restrict-background true >/dev/null 2>&1; log "background data held for a game"; }
-gamemusic_undo() { [ -f $GUNDO/x6711_gamemusic ] || return 0; read -r u < $GUNDO/x6711_gamemusic; gid "$u" && cmd appops set "$u" TAKE_AUDIO_FOCUS default >/dev/null 2>&1; rm -f $GUNDO/x6711_gamemusic; }
+gamemusic_undo() { [ -f $GUNDO/x6711_gamemusic ] || return 0; read -r gm < $GUNDO/x6711_gamemusic; for u in $(echo "$gm" | tr ',' ' '); do gid "$u" && cmd appops set "$u" TAKE_AUDIO_FOCUS default >/dev/null 2>&1; done; rm -f $GUNDO/x6711_gamemusic; }
 game_apply() {
     v=$(val gboost); case "$v" in max:60:[01]|max:90:[01]|max:120:[01]|smooth:60:[01]|smooth:90:[01]|smooth:120:[01]|net:60:1|net:90:1|net:120:1) ;; *) v=off;; esac
     o=$(cat $RUN/x6711_gboost 2>/dev/null || echo off)
@@ -89,11 +108,13 @@ game_apply() {
     v=$(val gedge); case "$v" in 1|3) ;; *) v=0;; esac; [ "$v" = "$(cat $RUN/x6711_gedge 2>/dev/null || echo 0)" ] || { echo "$v" > $RUN/x6711_gedge; w "$v" /proc/border_suppression; }
     v=$(val gnet); case "$v" in ''|*[!0-9,]*) v=off;; esac
     [ "$v" = "$(cat $RUN/x6711_gnet 2>/dev/null || echo off)" ] && { [ "$v" != off ] || [ ! -f $GUNDO/x6711_gamenet ]; } || { echo "$v" > $RUN/x6711_gnet; gamenet_undo && [ "$v" != off ] && gamenet_do "$v"; }
-    v=$(val gmusic); gid "$v" || v=0; m=$(cat $GUNDO/x6711_gamemusic 2>/dev/null || echo 0)
-    [ "$v" = "$m" ] || { gamemusic_undo; [ "$v" = 0 ] || { mkdir -p $GUNDO && echo "$v" > $GUNDO/x6711_gamemusic && cmd appops set "$v" TAKE_AUDIO_FOCUS ignore >/dev/null 2>&1; }; }
+    # numbers of all games that may not stop the music, also while none is open: Android looks at this only in the moment when a game asks for the sound. "Reset app preferences" clears it, so the first one is looked up.
+    v=$(val gmusic); case "$v" in ''|*[!0-9,]*) v=0;; esac; m=$(cat $GUNDO/x6711_gamemusic 2>/dev/null || echo 0)
+    [ "$v" = "$m" ] || { gamemusic_undo; m=; }
+    [ "$v" = 0 ] || { [ -n "$m" ] && case "$(cmd appops get "${v%%,*}" TAKE_AUDIO_FOCUS 2>/dev/null)" in *ignore*) true;; *) false;; esac; } || { mkdir -p $GUNDO && echo "$v" > $GUNDO/x6711_gamemusic && for u in $(echo "$v" | tr ',' ' '); do gid "$u" && cmd appops set "$u" TAKE_AUDIO_FOCUS ignore >/dev/null 2>&1; done; }
     # the right to use Do Not Disturb, only while a game option needs it. No word about it (early start) = change nothing. The mark keeps us from taking away a right that the owner gave himself.
     case "$(val gdnd)" in
-        true) [ -f $GUNDO/x6711_gamednd ] || { mkdir -p $GUNDO && : > $GUNDO/x6711_gamednd && cmd notification allow_dnd org.x6711.extras >/dev/null 2>&1; };;
+        true) [ -f $GUNDO/x6711_gamednd ] && [ -z "$(val gdndask)" ] || { mkdir -p $GUNDO && : > $GUNDO/x6711_gamednd && cmd notification allow_dnd org.x6711.extras >/dev/null 2>&1; };;   # gdndask: the app does not have it, for example after "Reset app preferences"
         false) [ -f $GUNDO/x6711_gamednd ] && { cmd notification disallow_dnd org.x6711.extras >/dev/null 2>&1; rm -f $GUNDO/x6711_gamednd; };;
     esac
     return 0
@@ -106,16 +127,16 @@ gameboost() { # the service x6711-gameboost: our own small program that talks to
     CLASSPATH=$a exec app_process /system/bin --nice-name=x6711-gameboost org.x6711.extras.GameHal "$v"; }
 
 # ---- game panel. While game mode is on the app may draw over games, record the screen without a question and show chat bubbles; afterwards everything is as before.
-gameui_apply() {
+gameui_apply() { # looks at the real right: "Reset app preferences" takes it away, and the short "false" with which the app asks again can be missed while another switch takes long
     m=${GUMARK:-/metadata/phh}/x6711_gameui
     case "$(val gameui)" in
-        true) [ -f $RUN/x6711_gameui ] || { mkdir -p "${m%/*}" && : > $m || return 0; : > $RUN/x6711_gameui; cmd appops set org.x6711.extras SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; cmd appops set org.x6711.extras PROJECT_MEDIA allow >/dev/null 2>&1; cmd notification set_bubbles org.x6711.extras 1 >/dev/null 2>&1; log "game panel allowed"; };;
+        true) [ -f $RUN/x6711_gameui ] && case "$(cmd appops get org.x6711.extras SYSTEM_ALERT_WINDOW 2>/dev/null)" in *"SYSTEM_ALERT_WINDOW: allow"*) true;; *) false;; esac || { mkdir -p "${m%/*}" && : > $m || return 0; : > $RUN/x6711_gameui; cmd appops set org.x6711.extras SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1; cmd appops set org.x6711.extras PROJECT_MEDIA allow >/dev/null 2>&1; cmd notification set_bubbles org.x6711.extras 1 >/dev/null 2>&1; log "game panel allowed"; };;
         false) [ -f $m ] && { cmd appops set org.x6711.extras SYSTEM_ALERT_WINDOW default >/dev/null 2>&1; cmd appops set org.x6711.extras PROJECT_MEDIA default >/dev/null 2>&1; cmd notification set_bubbles org.x6711.extras 0 >/dev/null 2>&1; rm -f $m $RUN/x6711_gameui; log "game panel off"; };;
     esac
     # one picture for each new number; the app sets it back to 0 when it starts, so nothing is taken by itself after a restart
     v=$(val gameshot); case "$v" in ''|*[!0-9]*) v=0;; esac
     changed gameshot "$v" && [ "$v" != 0 ] && { t=$CTL/shot.tmp; rm -rf "$t"
-        if ( set -C; umask 077; screencap -p > "$t" ) 2>/dev/null; then chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/shot.png"; else rm -f "$t"; log "no picture"; fi; }
+        if ( set -C; umask 077; timeout 4 screencap -p </dev/null > "$t" ) 2>/dev/null; then chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/shot.png"; else rm -f "$t"; log "no picture"; fi; }
     return 0
 }
 
@@ -136,11 +157,19 @@ gamekeep_undo() {
     [ -f $GUNDO/x6711_gamekeep ] || return 0; read -r o < $GUNDO/x6711_gamekeep
     case "$o" in ''|*[!0-9]*) cmd device_config delete activity_manager max_previous_time >/dev/null 2>&1; o=;; *) cmd device_config put activity_manager max_previous_time "$o" >/dev/null 2>&1;; esac
     [ "$(cmd device_config get activity_manager max_previous_time 2>/dev/null)" = 600000 ] && [ "$o" != 600000 ] || rm -f $GUNDO/x6711_gamekeep; }   # not done yet: tried again at the next change
+KBOX=org.x6711.extras/org.x6711.extras.KeepService
+keep_apply() { # "Keep messages": the right to see notifications, only while it is on. No word about it (early start) = change nothing. Android takes the right for Do Not Disturb away together with it: a game that needs it gets it back.
+    case "$(val kbox)" in
+        true) [ -f $RUN/x6711_kbox ] && case "$(cmd settings get secure enabled_notification_listeners 2>/dev/null)" in *org.x6711.extras/*KeepService*) true;; *) false;; esac || { mkdir -p $GUNDO && : > $GUNDO/x6711_kbox && cmd notification allow_listener $KBOX >/dev/null 2>&1 && : > $RUN/x6711_kbox; };;   # looked up every time: "Reset app preferences" takes it away
+        false) rm -f $RUN/x6711_kbox; [ -f $GUNDO/x6711_kbox ] && cmd notification disallow_listener $KBOX >/dev/null 2>&1 && { rm -f $GUNDO/x6711_kbox; [ "$(val gdnd)" != true ] || cmd notification allow_dnd org.x6711.extras >/dev/null 2>&1; };;
+    esac
+    return 0
+}
 gamemore_apply() {
     # messages during play: the right to see notifications. No word about it (early start) = change nothing. The mark keeps us from taking away a right that the owner gave himself.
     case "$(val ginbox)" in
-        true) [ -f $RUN/x6711_ginbox ] || { case "$(cmd settings get secure enabled_notification_listeners 2>/dev/null)" in *org.x6711.extras/*GameInboxService*) ;; *) mkdir -p $GUNDO && : > $GUNDO/x6711_ginbox && cmd notification allow_listener $GMBOX >/dev/null 2>&1;; esac; : > $RUN/x6711_ginbox; };;
-        false) rm -f $RUN/x6711_ginbox; [ -f $GUNDO/x6711_ginbox ] && { cmd notification disallow_listener $GMBOX >/dev/null 2>&1; rm -f $GUNDO/x6711_ginbox; };;
+        true) case "$(cmd settings get secure enabled_notification_listeners 2>/dev/null)" in *org.x6711.extras/*GameInboxService*) ;; *) mkdir -p $GUNDO && : > $GUNDO/x6711_ginbox && cmd notification allow_listener $GMBOX >/dev/null 2>&1;; esac;;   # looked up every time: "Reset app preferences" takes it away
+        false) [ -f $GUNDO/x6711_ginbox ] && { cmd notification disallow_listener $GMBOX >/dev/null 2>&1; rm -f $GUNDO/x6711_ginbox; [ "$(val gdnd)" != true ] || cmd notification allow_dnd org.x6711.extras >/dev/null 2>&1; };;
     esac
     # the game stays the "last app" for ten minutes instead of one, and for five minutes after leaving it Android does not cut its internet
     v=$(val gkeep); case "$v" in front) ;; away:*:*) p=${v##*:}; k=${v#away:}; k=${k%%:*}; case "$k" in ''|*[!0-9]*) v=;; esac; gpkg "$p" && [ "$v" = "away:$k:$p" ] || v=;; *) v=;; esac
@@ -172,9 +201,52 @@ cooldown() { # the service x6711-cooldown. If it is killed Android starts it aga
     cool_end; echo x6711cool > ${WAKE:-/sys/power}/wake_unlock 2>/dev/null; stop x6711-cooldown; }
 
 
+# ---- "Remove apps": what the owner ticked. The request is untrusted too: only names of apps, and never a part of the system.
+apps_out() { # $CTL/appjob = "id=N", then lines "remove|keep|forget NAME" (keep = the data stays, forget = delete the data of an app that is gone). $CTL/appdone gets one line for each app, "end" at last
+    l=$(head -n 101 "$CTL/appjob" 2>/dev/null); rm -rf "$CTL/appjob"; r=${l%%$NL*}; case "$r" in id=*[!0-9]*|id=) return;; id=*) ;; *) return;; esac   # away at once: nothing is ever removed a second time
+    printf '%s\n' "$l" | sed 1d | { while read -r v p x; do
+        gpkg "$p" || continue; s=NO_SUCH_APP; log "$v $p"
+        case "$v" in
+            remove|keep) k=; [ $v = keep ] && k=-k; pm list packages -3 --user 0 </dev/null | grep -qxF "package:$p" && s=$(timeout 90 pm uninstall $k --user 0 "$p" </dev/null 2>&1 | tail -n 1);;
+            forget) if [ -n "$(pm path --user 0 "$p" </dev/null)" ]; then s=INSTALLED_AGAIN   # never the app itself
+                elif pm list packages -u -3 --user 0 </dev/null | grep -qxF "package:$p"; then
+                    u=; case "$(pm install-existing --user 0 "$p" </dev/null 2>&1)" in *" installed for user"*) u="--user 0";; esac   # another user has the app: only our part may go
+                    s=$(timeout 90 pm uninstall $u "$p" </dev/null 2>&1 | tail -n 1); fi;;
+            *) continue;;
+        esac; r="$r$NL$p	$s"; give appdone "$r"; log "$v $p: $s"
+    done; give appdone "$r${NL}end"; }; }
+give() { t=$CTL/$1.tmp; rm -rf "$t"; ( set -C; printf '%s\n' "$2" > "$t" ) 2>/dev/null || return 0; chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/$1"; }   # as in tell()
+
+direct_ok() { # direct power does not charge the battery: only from 20 %, and once it is on down to 15 %. No number = charge as usual.
+    c=$(cat $BAT/capacity 2>/dev/null); case "$c" in ''|*[!0-9]*|????*) return 1;; esac
+    if [ "$(cat $CHG/bypass_charger 2>/dev/null)" = 1 ]; then [ "$c" -ge 15 ]; else [ "$c" -ge 20 ]; fi; }
+
+# ---- routines. Values are checked here again; no word = change nothing.
+prof() { settings --lineage "$@" </dev/null 2>/dev/null; }
+# saved networks, one "net=NAME" a line. Android prints number (12 wide), name and kinds of security in columns and without quotes, so the known kinds are cut off at the end.
+wifi_saved() {
+    s='(open|wep|owe|dpp|unknown|wpa2-psk|wpa3-sae|wpa2-enterprise|wpa3 enterprise( 192-bit)?|wapi-psk|wapi-cert|passpoint r1/r2|passpoint r3)\^?'
+    cmd wifi list-networks </dev/null 2>/dev/null | LC_ALL=C sed -nE "s#^[0-9][0-9 ]{11} (.*[^ ]) +$s(/$s)* *\$#net=\\1#p" | head -n 100; }
+auto_apply() {
+    # LineageOS "System profiles" would work against the routines: off as long as a routine is switched on. The old value is noted first and given back unless somebody has changed it since.
+    m=$GUNDO/x6711_profiles; k=system_profiles_enabled
+    case "$(val aprof)" in
+        true) [ -f $m ] || { o=$(prof get system $k); case "$o" in 0) ;; 1|null) mkdir -p $GUNDO && echo "$o" > $m && { prof put system $k 0; log "system profiles off"; };; esac; };;
+        false) [ -f $m ] && { read -r o < $m; if [ "$(prof get system $k)" = 0 ]; then case "$o" in null) prof delete system $k >/dev/null;; *) prof put system $k 1;; esac; fi; rm -f $m; log "system profiles as before"; };;
+    esac
+    # the sound mode, once for each wish and only when it is fresh: an old line must not change anything after a restart
+    v=$(val aring); u=${v%%:*}; o=${v#*:}; case "$o" in silent) o=SILENT;; vibrate) o=VIBRATE;; ring) o=NORMAL;; *) u=;; esac
+    case "$u" in ''|*[!0-9]*|??????????*) ;; *) read -r n x < $UPT; n=${n%%.*}; [ "$u" -le $((n + 5)) ] && [ "$u" -ge $((n - 60)) ] && changed aring "$v" && { cmd audio set-ringer-mode $o </dev/null >/dev/null 2>&1; log "sound mode $o"; };; esac
+    # the name of the Wi-Fi in use, asked once for each connection; with ":all" also the names of the saved ones, for the list on the page
+    v=$(val awifi); u=${v%:all}; case "$u" in ''|*[!0-9]*|??????????*) u=;; esac
+    [ -z "$u" ] || { changed awifi "$v" && { a="id=$u${NL}now=$(cmd wifi status </dev/null 2>/dev/null | sed -n 's/^Wifi is connected to "\(.*\)"$/\1/p' | head -n 1)"
+        [ "$v" = "$u" ] || a="$a$NL$(wifi_saved)"; give wifi "$a"; }; }
+    return 0
+}
+
 apply() {
     [ -f "$CTL/config" ] || return
-    v=$(val bypass);  case "$v" in true) v=1;; *) v=0;; esac; hw $v $CHG/bypass_charger
+    v=$(val bypass);  case "$v" in true) direct_ok && v=1 || v=0;; *) v=0;; esac; hw $v $CHG/bypass_charger
     v=$(val vib);     case "$v" in 0x49|0x64) ;; *) v=0x80;; esac; changed vib $v && w $v /sys/class/leds/vibrator_single/gain   # the factory settings app allows 0x30 to 0x80
     v=$(val dt2w);    case "$v" in true) v=cc1;; *) v=cc2;; esac; changed dt2w $v && w $v /proc/gesture_function
     v=$(val callgain); case "$v" in moderate|off) ;; *) v=strong;; esac
@@ -184,11 +256,13 @@ apply() {
     [ "$(getprop init.svc.x6711-chglimit)" = running ] && echo x6711chg > /sys/power/wake_lock
     [ "$(val cardcopy)" = true ] && [ "$(val gfront)" != 1 ] && [ -p $RUN/x6711_copy ] && echo go 1<> $RUN/x6711_copy
     v=$(val usbdrive); case "$v" in ro|rw|iso) ;; *) v=off;; esac
-    changed usbdrive $v && case $v in ro) usb_on 1;; rw) usb_on 0;; iso) usb_iso;; off) usb_off;; esac
+    changed usbdrive $v && { usb_turn </dev/null >/dev/null 2>&1 & }
     features_apply
     game_apply
     gameui_apply
     gamemore_apply
+    auto_apply
+    keep_apply
 }
 
 limit() { # stops charging at the limit, starts again 3 points lower. Holds the phone awake only while it is really charging towards the limit.
@@ -205,16 +279,20 @@ limit() { # stops charging at the limit, starts again 3 points lower. Holds the 
 }
 
 case "$1" in
+    apply) apply;;
     limit) limit;;
+    usb) case "$2" in ro) usb_on 1;; rw) usb_on 0;; iso) usb_iso;; off) usb_off;; esac; exit 0;;
     gameboost) gameboost;;
     cooldown) cooldown;;
     y) case "$3" in                            # called by inotifyd: event, folder, file
-        config|again) apply;;
+        config|again) timeout 150 sh "$0" apply || log "a switch did not finish: $?";;   # one thing that hangs must never block all later switches
         cardjob) i=0; while [ "$(getprop init.svc.x6711-cardjob)" = running ] && [ $i -lt 20 ]; do sleep 0.2; i=$((i + 1)); done; start x6711-cardjob;;   # the last job may still be leaving
+        appjob) apps_out </dev/null >/dev/null 2>&1 &;;   # takes a while: the switches must not wait for it
         cardstop) sh /system/bin/x6711-card.sh stop;;
+        multi) read -r c v < "$CTL/multi"; rm -f "$CTL/multi"; case "$c:$v" in *[!0-9:]*|:*|*:|??????*) ;; *:0|*:1) timeout 5 service call audio "$c" i32 "$v" </dev/null >/dev/null 2>&1;; esac;;   # Android's own switch for "Music goes on when another app plays sound"
         esac;;
-    watch) mkdir -p $RUN; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive
+    watch) mkdir -p $RUN; rm -rf "$CTL/appjob"; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo $RUN/x6711_diary; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive; rmdir $RUN/x6711_usbbusy 2>/dev/null
         i=0; while [ ! -f "$CTL/config" ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
-        new_build; apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
+        new_build; timeout 300 sh "$0" apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
         exec inotifyd "$0" "$CTL:y";;
 esac

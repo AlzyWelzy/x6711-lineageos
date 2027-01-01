@@ -4,11 +4,13 @@ Copyright 2026 The X6711 project authors
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 images/parts/compatibility_matrix.5.xml is a generated file of the Android Open Source Project
-(Copyright The Android Open Source Project), Apache License 2.0. The build can patch the
-LineageOS Aperture app, which is not included here.
+(Copyright The Android Open Source Project), Apache License 2.0. The build changes files
+of the downloaded base image, among them the start script rw-system.sh (TrebleDroid) and, if chosen,
+the camera service (AOSP/LineageOS). These files are not included here.
 
 This project is not affiliated with or endorsed by Infinix, Transsion, MediaTek, Google,
 LineageOS or TrebleDroid. Their apps, firmware and libraries are not included.
 work-plan/w11-features/rro/power/res/xml/power_profile.xml holds the power values measured by the
-phone's maker, taken from its stock software. Some icons are based on Google's Material Symbols
+phone's maker, taken from its stock software. They are measured facts of the maker; this project claims
+no rights in them, and its licence does not cover them. Some icons are based on Google's Material Symbols
 (Apache License 2.0). All trademarks belong to their owners.

@@ -32,13 +32,15 @@ class SimRecorder {
     }
     private void end() { Session s = cur; cur = null; if (s != null) { s.finish(); s.show(false); } }
     private void failed() {
-        if (logic.failed(SystemClock.elapsedRealtime())) Session.tell(app, "This call could not be recorded");
+        if (logic.failed(SystemClock.elapsedRealtime())) Session.tell(app, "This call could not be recorded completely");
         h.post(look);
     }
     /** In doubt this says yes, so that an emergency call is never recorded. */
     private boolean emergency(SimCalls.C c) {
-        if (c.number == null) return false;   // CallWatch has already marked outgoing calls without a number
-        try { return SOS.contains(c.number) || app.getSystemService(TelephonyManager.class).isEmergencyNumber(c.number); } catch (RuntimeException e) { Log.e(TAG, "emergency check", e); return true; }
+        return c.number != null && emergency(app, c.number);   // CallWatch has already marked outgoing calls without a number
+    }
+    static boolean emergency(App a, String number) {
+        try { return SOS.contains(number) || a.getSystemService(TelephonyManager.class).isEmergencyNumber(number); } catch (RuntimeException e) { Log.e(TAG, "emergency check", e); return true; }
     }
     /** Both voices straight from the phone line, the same source and sample rate as the recorder of the LineageOS Phone app. */
     private class Line extends Session {

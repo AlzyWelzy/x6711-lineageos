@@ -3,7 +3,7 @@
     <string name="app">Phone features</string>
     <string name="c_gain">Received call volume</string><string name="gain_h">Choose Louder if voices crackle. Works after a restart.</string>
     <string name="c_vib">Vibration strength</string>
-    <string name="c_limit">Charge limit</string><string name="limit_h">Stopping early makes the battery last more years.</string>
+    <string name="c_limit">Charge limit</string><string name="limit_h">Stopping early makes the battery last more years. Works only while the phone is switched on.</string>
     <string name="c_usb">Use the phone as a USB drive</string><string name="usb_h">A computer, TV or car sees a USB stick. An .iso file can even start a computer. The phone cannot use the card meanwhile.</string>
     <string name="t_bypass">Direct power</string><string name="t_limit">Charge limit</string>
     <string-array name="limit_n"><item>Off (charge to 100%)</item><item>80%</item><item>85%</item><item>90%</item></string-array>

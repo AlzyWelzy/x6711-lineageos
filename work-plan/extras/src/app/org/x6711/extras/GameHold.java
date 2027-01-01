@@ -13,7 +13,7 @@ final class GameHold {
     private static final Set<String> NEVER = new HashSet<>(Arrays.asList("android.permission.MANAGE_OWN_CALLS", "android.permission.USE_FULL_SCREEN_INTENT", "android.permission.USE_EXACT_ALARM", "com.android.alarm.permission.SET_ALARM", "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND", "android.permission.REQUEST_COMPANION_PROFILE_WATCH", "android.permission.RECEIVE_SMS", "android.permission.RECEIVE_WAP_PUSH", "android.permission.RECEIVE_EMERGENCY_BROADCAST"));
     static List<String> apps(Context c, String game, String chats) {
-        PackageManager pm = c.getPackageManager(); Set<String> no = new HashSet<>(GameUiFloat.chats(c, chats)); no.add(game); no.add(c.getPackageName());
+        PackageManager pm = c.getPackageManager(); Set<String> no = new HashSet<>(GameUiFloat.chats(c, chats)); no.add(game); no.add(c.getPackageName()); no.add("com.google.android.play.games");   // games sign in and save through Play Games
         for (String s : new String[]{"android.net.VpnService", "android.view.InputMethod", "android.accessibilityservice.AccessibilityService", "android.service.notification.NotificationListenerService", "android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService", "android.telecom.CallScreeningService"})
             for (ResolveInfo r : pm.queryIntentServices(new Intent(s), 0)) no.add(r.serviceInfo.packageName);
         for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) no.add(r.activityInfo.packageName);

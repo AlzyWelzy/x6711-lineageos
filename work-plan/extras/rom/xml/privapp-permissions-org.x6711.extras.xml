@@ -11,6 +11,7 @@
     <permission name="android.permission.MODIFY_PHONE_STATE"/>
     <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
     <permission name="android.permission.REBOOT"/>
+    <permission name="android.permission.POWER_SAVER"/>
     <permission name="android.permission.LOCK_DEVICE"/>
     <permission name="android.permission.CONTROL_INCALL_EXPERIENCE"/>
     <permission name="android.permission.REAL_GET_TASKS"/>
@@ -23,4 +24,7 @@
     <permission name="android.permission.SET_VOLUME_KEY_LONG_PRESS_LISTENER"/>
     <permission name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
     <permission name="android.permission.OBSERVE_APP_USAGE"/>
+    <permission name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"/>
+    <permission name="android.permission.TETHER_PRIVILEGED"/>
+    <permission name="android.permission.MEDIA_CONTENT_CONTROL"/>
 </privapp-permissions></permissions>

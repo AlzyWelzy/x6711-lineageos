@@ -9,13 +9,15 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 /** A picture of the game without our panel. The root helper takes it (key gameshot) and this class puts it into Pictures/Screenshots. */
 final class GameUiShot {
-    private static FileObserver waiting;
+    private static volatile Runnable waiting;
+    /** From App's observer, on its thread: the helper has delivered the picture. */
+    static void arrived() { Runnable w = waiting; if (w != null) w.run(); }
     static void take(GameUiPanel p) {
         final App app = p.app; final Handler h = p.ui.h; if (waiting != null) return; final File dir = new File(app.getFilesDir(), "ctl"), f = new File(dir, "shot.png"); f.delete(); p.blank(true);
-        final boolean[] done = {false}; final Runnable end = () -> { if (waiting != null) { waiting.stopWatching(); waiting = null; } if (done[0]) return; done[0] = true; p.blank(false); p.say("The picture did not work"); };
-        waiting = new FileObserver(dir, FileObserver.MOVED_TO) { @Override public void onEvent(int e, String n) { if (!"shot.png".equals(n)) return;
-            boolean ok = store(app, f); f.delete(); h.post(() -> { if (waiting != null) { waiting.stopWatching(); waiting = null; } h.removeCallbacks(end); if (done[0]) return; done[0] = true; p.blank(false); p.say(ok ? "Picture saved" : "The picture could not be saved"); }); } };
-        waiting.startWatching(); h.postDelayed(() -> app.features.askRoot("gameshot"), 250); h.postDelayed(end, 5000); }
+        final boolean[] done = {false}; final Runnable end = () -> { waiting = null; if (done[0]) return; done[0] = true; p.blank(false); p.say("The picture did not work"); };
+        waiting = () -> {
+            boolean ok = store(app, f); f.delete(); h.post(() -> { waiting = null; h.removeCallbacks(end); if (done[0]) return; done[0] = true; p.blank(false); p.say(ok ? "Picture saved" : "The picture could not be saved"); }); };
+        h.postDelayed(() -> app.features.askRoot("gameshot"), 250); h.postDelayed(end, 5000); }
     static String stamp() { return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()); }
     static Uri create(Context c, boolean video, String name) {
         ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, video ? "video/mp4" : "image/png"); v.put(MediaStore.MediaColumns.RELATIVE_PATH, video ? "Movies/Games" : "Pictures/Screenshots"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);

@@ -8,7 +8,7 @@ cd x6711-lineageos
 scripts/make.sh final
 ```
 
-You need Linux on a 64-bit PC, 20 GB of free space and about 1.5 GB of downloads. Root is not needed. When the downloads are there, the build takes about a minute on a fast PC.
+You need Linux on a 64-bit PC, 20 GB of free space and about 1.5 GB of downloads. Root is not needed. When the downloads are there, the build takes 2 to 3 minutes on a fast PC.
 
 ## Programs
 
@@ -28,19 +28,21 @@ Package names can differ between versions. `make.sh` stops and names every progr
 | USB debugging | Off until you switch it on | **Open to anyone who holds the phone** |
 | Root helper (`scripts/rootrun.sh`) | No | **Yes, open** |
 
-So far only `test` builds have run on a phone. `final` differs only in the settings above and in less logging.
+Most phone tests were made with the author's own variant, which has Google's apps built in. The variant you build here, with the LineageOS apps, had a shorter test on the same phone on 2 January 2027 (a `test` build): all its apps, a recorded call, camera, browser, printing, screen reader, the Settings pages of this project and a restart. A `final` build has not run on a phone yet; it differs only in the settings above and in less logging.
+
+One exception to "off": if a start takes longer than 3 minutes, USB debugging opens without a question until the phone has started. This is how a phone that hangs can be rescued.
 
 ## Options
 
 | Option | Effect |
 |---|---|
-| `X6711_FRONTCAM=1` | The camera app opens the front camera first. For phones with a broken rear camera |
+| `X6711_FRONTCAM=1` | Only for a phone with a broken rear camera: the front camera answers for both, in every app. Videos filmed sideways through "rear" come out upside down, and a few old apps may show upside-down photos. After a repair, build again without the option |
 
 Example: `X6711_FRONTCAM=1 scripts/make.sh final`
 
 ### Google's apps
 
-You get the LineageOS apps (phone, messages, browser and so on). The Play Store is in the base image, and you can install Google's apps from it.
+You get the LineageOS apps (phone, messages, browser and so on). The Play Store is in the base image, and you can install Google's apps from it. No assistant is included: install the Google app and choose it as the default assistant. "Hey Google" may not work then.
 
 The scripts also have an option, `X6711_GOOGLE=1`, that builds Google's apps into the system. **It does not work from this repository yet:** it needs Google's own files, which we may not publish, and small overlay packages that have no build step here.
 

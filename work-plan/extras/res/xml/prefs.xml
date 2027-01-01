@@ -27,6 +27,7 @@
     <SwitchPreference android:key="g_unplug" android:defaultValue="false"/>
     <SwitchPreference android:key="g_sim" android:defaultValue="false"/>
     <SwitchPreference android:key="restart_weekly" android:defaultValue="false"/>
+    <EditTextPreference android:key="louder" android:defaultValue="off"/>
     <EditTextPreference android:key="ring_name" android:defaultValue="off"/>
     <EditTextPreference android:key="applock_grace" android:defaultValue="60"/>
     <EditTextPreference android:key="dns" android:defaultValue="dns.adguard-dns.com"/>
@@ -38,6 +39,7 @@
     <EditTextPreference android:key="rec_keep" android:defaultValue="0"/>
     <EditTextPreference android:key="locknow" android:defaultValue="0"/>
     <EditTextPreference android:key="battinfo" android:defaultValue="0"/>
+    <EditTextPreference android:key="diary" android:defaultValue="0"/>
     <PreferenceCategory><SwitchPreference android:key="cardrec" android:defaultValue="false"/><SwitchPreference android:key="spacewatch" android:defaultValue="false"/></PreferenceCategory>
     <SwitchPreference android:key="day_lock_power" android:defaultValue="false"/>
     <SwitchPreference android:key="day_lock_qs" android:defaultValue="false"/>
@@ -46,8 +48,15 @@
     <SwitchPreference android:key="day_twice" android:defaultValue="false"/>
     <SwitchPreference android:key="day_unknown" android:defaultValue="false"/>
     <SwitchPreference android:key="day_feel" android:defaultValue="false"/>
+    <EditTextPreference android:key="anim" android:defaultValue="1"/>
+    <SwitchPreference android:key="multi_sound" android:defaultValue="false"/>
+    <EditTextPreference android:key="shot_keep" android:defaultValue="0"/>
     <EditTextPreference android:key="day_data" android:defaultValue="0"/>
     <EditTextPreference android:key="day_full" android:defaultValue="off"/>
     <EditTextPreference android:key="day_sleep" android:defaultValue="0"/>
     <EditTextPreference android:key="day_missed" android:defaultValue="0"/>
+    <EditTextPreference android:key="day_hot" android:defaultValue="0"/>
+    <EditTextPreference android:key="keep_days" android:defaultValue="0"/>
+    <SwitchPreference android:key="keep_ring" android:defaultValue="false"/>
+    <SwitchPreference android:key="keep_night" android:defaultValue="false"/>
 </PreferenceScreen>

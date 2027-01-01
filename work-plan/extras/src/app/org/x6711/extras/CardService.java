@@ -9,7 +9,8 @@ import java.util.*;
 public class CardService extends Service {
     static final String CH = "card"; static final long IDLE = 10 * 60_000_000_000L; static CardShare share; static String code; private static boolean job; private final Handler h = new Handler(Looper.getMainLooper()); private PowerManager.WakeLock wl;
     @Override public IBinder onBind(Intent i) { return null; }
-    static void job(Context c, boolean on) { job = on; Intent i = new Intent(c, CardService.class); if (on) c.startForegroundService(i); else try { c.startService(i); } catch (IllegalStateException e) { c.stopService(i); } }   // it ends itself when nothing is left to do
+    /** Several kinds of work share it: a job of the system part and work of the pages themselves. The one that ends first must not switch it off for the others. */
+    static void job(Context c, boolean on) { if (!on && (!job || CardJob.busy() || CardActivity.busyHere || GameVideos.ending)) return; job = on; Intent i = new Intent(c, CardService.class); if (on) c.startForegroundService(i); else try { c.startService(i); } catch (IllegalStateException e) { c.stopService(i); } }   // it ends itself when nothing is left to do
     static void share(Context c, boolean on, boolean phone, boolean write) { c.startForegroundService(new Intent(c, CardService.class).setAction(on ? "share" : "stop").putExtra("phone", phone).putExtra("write", write)); }
     @Override public int onStartCommand(Intent i, int f, int id) {
         String a = i == null ? null : i.getAction(); String err = null; if ("share".equals(a) && share == null) err = open(i.getBooleanExtra("phone", false), i.getBooleanExtra("write", false)); if ("stop".equals(a)) close();

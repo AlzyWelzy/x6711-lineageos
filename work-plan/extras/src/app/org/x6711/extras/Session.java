@@ -32,7 +32,7 @@ abstract class Session extends Thread {
             Log.i(TAG, "call recording " + (ok ? "done" : "dropped") + " " + ext + ", seconds=" + frames / RATE + " peak=" + peak + " farPeak=" + farPeak);
             if (ok && peak == 0) tell(app, "The last call recording has no sound");
             else if (ok && this instanceof VoipRecorder.Both && farPeak == 0 && frames > 20L * RATE) tell(app, "The last WhatsApp recording has only your voice");
-            if (ok && !Store.pass(app)) Store.publishLater(app);
+            if (ok && !Store.pass(app)) publish(app);
         } catch (RuntimeException e) { Log.e(TAG, "recording not finished", e); }
         finally { wl.release(); }
     }
@@ -64,6 +64,16 @@ abstract class Session extends Thread {
             }
         } finally { try { c.stop(); } catch (RuntimeException e) { /* already failed */ } c.release(); }
     }
+    private static final java.util.concurrent.atomic.AtomicBoolean trying = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Tries for two minutes to save the finished recordings that still wait in the app's own folder, then tells the owner. Also called when the charger is connected. Before the first unlock Store waits for it. */
+    static void publish(App a) {
+        if (!trying.compareAndSet(false, true)) return;
+        new Thread(() -> { try {
+            for (int i = 0; i < 8; i++) { if (Store.pass(a) || !a.getSystemService(UserManager.class).isUserUnlocked()) return; SystemClock.sleep(15_000); }
+            int n = waiting(a); if (n > 0) tell(a, "Phone storage full? " + (n == 1 ? "1 call recording is" : n + " call recordings are") + " waiting");
+        } catch (RuntimeException e) { Log.e(TAG, "publish", e); } finally { trying.set(false); } }, "call-publish").start();
+    }
+    private static int waiting(App a) { String[] l = Store.part(a, "x").getParentFile().list((d, n) -> !n.endsWith(".part")); return l == null ? 0 : l.length; }
     /** A failure must not stay unnoticed until the recording is needed. */
     static void tell(App a, String s) { a.getSystemService(NotificationManager.class).notify(2, new Notification.Builder(a, VoipRecorder.CH).setSmallIcon(R.drawable.ic).setContentTitle(s).setAutoCancel(true).setTimeoutAfter(24 * 3600_000L).build()); }
     /** The owner's own notification while a recording runs. Nothing is sent to the other person. */

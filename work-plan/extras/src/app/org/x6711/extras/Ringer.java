@@ -11,9 +11,10 @@ import java.util.List;
 /** Smart ringing for SIM calls. Sensors and speech run only while the phone rings. */
 final class Ringer implements SensorEventListener {
     private final Features f; private final Context c; private final AudioManager am; private final SensorManager sm;
-    private boolean on, ringing, near, first, down, picked, silenced, said; private int faceDown, moved, set = -1; private float[] rest; private TextToSpeech tts;
+    private boolean on, ringing, near, first, down, picked, silenced, said; private int faceDown, moved; private float[] rest; private TextToSpeech tts;
     private boolean unplugWatch; private final BroadcastReceiver unplug = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { hush(); } };   // the headset is going away: stop at once
     private final BroadcastReceiver rx = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { Features.safe("ring", () -> state(i.getStringExtra(TelephonyManager.EXTRA_STATE), i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER), i.hasExtra(TelephonyManager.EXTRA_INCOMING_NUMBER))); } };
+    private boolean waits; private final Runnable again = () -> Features.safe("ring", () -> { if (!ringing) restore(); }); private final BroadcastReceiver heard = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { f.h.removeCallbacks(again); f.h.postDelayed(again, 500); } };   // the sound service needs a moment
     Ringer(Features f) { this.f = f; c = f.app; am = c.getSystemService(AudioManager.class); sm = c.getSystemService(SensorManager.class); }
     private boolean flip() { return f.prefs.getBoolean("ring_flip", false); } private boolean pocket() { return f.prefs.getBoolean("ring_pocket", false); }
     private boolean soft() { return f.prefs.getBoolean("ring_soft", false); } private String say() { return f.prefs.getString("ring_name", "off"); }
@@ -25,7 +26,7 @@ final class Ringer implements SensorEventListener {
     }
     private void state(String s, String number, boolean hasNumber) {
         if (!TelephonyManager.EXTRA_STATE_RINGING.equals(s)) { stop(); return; }
-        if (!ringing) begin();
+        if (!ringing) { restore(); begin(); }
         if (hasNumber && !said) { said = true; announce(number); }   // the broadcast comes twice, once without the number
     }
     private boolean audible() { return am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && c.getSystemService(NotificationManager.class).getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL; }
@@ -60,14 +61,18 @@ final class Ringer implements SensorEventListener {
 
     private void ring(int v) {
         if (!audible() || am.getStreamVolume(AudioManager.STREAM_RING) == v) return;
-        if (!f.prefs.contains("saved_ring")) f.prefs.edit().putInt("saved_ring", am.getStreamVolume(AudioManager.STREAM_RING)).commit();
-        am.setStreamVolume(AudioManager.STREAM_RING, v, 0); set = v;
+        f.prefs.edit().putInt("saved_ring", f.prefs.getInt("saved_ring", am.getStreamVolume(AudioManager.STREAM_RING))).putInt("saved_ring_set", v).commit();
+        am.setStreamVolume(AudioManager.STREAM_RING, v, 0);
     }
-    /** Puts the ring volume back, unless the owner changed it with the keys meanwhile. */
+    /** Puts the ring volume back, unless the owner changed it with the keys meanwhile. While vibrate, silent or Do Not Disturb mute the ringing, Android reads 0 and takes no new volume: then the note waits for the sound. */
     private void restore() {
-        int s = f.prefs.getInt("saved_ring", -1); if (s < 0) return;
-        if (am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && s > 0 && (set < 0 || am.getStreamVolume(AudioManager.STREAM_RING) == set)) am.setStreamVolume(AudioManager.STREAM_RING, s, 0);
-        f.prefs.edit().remove("saved_ring").commit(); set = -1;
+        int s = f.prefs.getInt("saved_ring", -1), set = f.prefs.getInt("saved_ring_set", -1), now = am.getStreamVolume(AudioManager.STREAM_RING); boolean mute = s > 0 && (am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL || now == 0); waiting(mute); if (s < 0 || mute) return;
+        if (s > 0 && (set < 0 || now == set)) am.setStreamVolume(AudioManager.STREAM_RING, s, 0);
+        f.prefs.edit().remove("saved_ring").remove("saved_ring_set").commit();
+    }
+    private void waiting(boolean w) {
+        if (w == waits) return; waits = w; if (!w) { f.h.removeCallbacks(again); c.unregisterReceiver(heard); return; }
+        IntentFilter i = new IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION); i.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED); i.addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_CHANGED); c.registerReceiver(heard, i, Context.RECEIVER_EXPORTED);   // only the system can send these
     }
 
     /** Alarm sound also comes out of the loudspeaker when a headset is on. Navigation speech goes only where music goes, and is not muted while the phone rings. */

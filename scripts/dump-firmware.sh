@@ -6,6 +6,7 @@ set -uo pipefail; export PYTHONUNBUFFERED=1
 R=${X6711_ROOT:?}; PY=$R/tools/venv/bin/python; MTK=$R/tools/mtkclient/mtk.py
 RUN=$R/firmware/$(date +%Y%m%d-%H%M%S); mkdir -p "$RUN/dump" "$RUN/recheck"; chmod 700 "$RUN"; cd "$RUN" || exit 1
 [ "$(df --output=avail -BG "$R" | tail -1 | tr -dc 0-9)" -ge 30 ] || { echo "RESULT: FAIL need 30 GB free"; exit 1; }
+[ -s "$R/info/getprop.txt" ] || { echo "STOP: first save what the running phone says: adb shell getprop > info/getprop.txt"; exit 1; }
 P=nvram,nvdata,nvcfg,persist,protect1,protect2,proinfo,seccfg,para,boot_b,vendor_boot_b,init_boot_b,dtbo_b,vbmeta_b,vbmeta_system_b,vbmeta_vendor_b,lk_b
 F=$(echo "$P" | tr , '\n' | sed 's|.*|recheck/&.bin|' | paste -sd,)
 echo "WAITING FOR PHONE (off, both volume buttons held, then plug in)"

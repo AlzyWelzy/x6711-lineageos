@@ -9,7 +9,7 @@ downloads/
 work-plan/w9-phone/rom/app/
 work-plan/w9-apps/rom/app/
 tmp-rro/
-work-plan/camfront/tmp/
+work-plan/camera/cameraserver*
 info/
 tmp/
 tmp-sim/
@@ -29,3 +29,11 @@ files/
 *.m4a
 __pycache__/
 *.bak*
+# what the helper scripts write: logs and copies of a phone
+/tests/
+/firmware/
+/restore/
+/stock-files/
+/work-stock/
+/tools/
+*.log

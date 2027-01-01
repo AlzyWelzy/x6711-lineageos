@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- X6711: Google apps in place of the LineageOS ones.
      Android 17 leaves preinstalled apps "stopped" (no background work at all) until they are first opened. That is kept for all others, so they cost nothing until they are used:
-     Chrome, Photos, Files, YouTube, Gmail, Maps... Keyboard, alarms and calendar reminders must work without being opened first. User types: same as on Google's own Android 17 image. -->
+     Chrome, Photos, Files, the Google app. Keyboard, alarms and calendar reminders must work without being opened first, and so must the camera button. User types: same as on Google's own Android 17 image. -->
 <config>
     <initial-package-state package="com.google.android.inputmethod.latin" stopped="false"/>
     <initial-package-state package="com.google.android.deskclock" stopped="false"/>
     <initial-package-state package="com.google.android.calendar" stopped="false"/>
+    <initial-package-state package="com.google.android.apps.cameralite" stopped="false"/>
     <allow-in-power-save package="com.google.android.deskclock"/>
     <install-in-user-type package="com.android.chrome"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/><install-in user-type="android.os.usertype.profile.PRIVATE"/></install-in-user-type>
     <install-in-user-type package="com.google.android.webview"><install-in user-type="SYSTEM"/><install-in user-type="FULL"/><install-in user-type="PROFILE"/></install-in-user-type>
@@ -15,22 +16,8 @@
     <install-in-user-type package="com.google.android.calendar"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
     <install-in-user-type package="com.google.android.calculator"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
     <install-in-user-type package="com.google.android.apps.nbu.files"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/><install-in user-type="android.os.usertype.profile.PRIVATE"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.youtube"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.gm"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.maps"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.docs"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
     <install-in-user-type package="com.google.android.googlequicksearchbox"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.keep"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.tachyon"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.recorder"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.translate"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.authenticator2"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.bard"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.nbu.paisa.user"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.adm"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.ar.lens"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
-    <install-in-user-type package="com.google.android.apps.walletnfcrel"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
+    <install-in-user-type package="com.google.android.apps.cameralite"><install-in user-type="FULL"/><install-in user-type="android.os.usertype.profile.MANAGED"/></install-in-user-type>
     <component-override package="com.android.documentsui"><component class=".LauncherActivity" enabled="false"/><component class=".ViewDownloadsActivity" enabled="false"/></component-override>
-    <component-override package="com.google.android.apps.walletnfcrel"><component class="com.google.android.apps.wallet.GooglePayActivity" enabled="false"/></component-override>
     <feature name="com.google.android.feature.PIXEL_2017_EXPERIENCE"/>
 </config>

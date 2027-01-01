@@ -9,11 +9,16 @@ import java.util.*;
 public class CardAuto extends JobService {
     static final int REC = 671, SPACE = 672; static final String DIR = "Recordings/Call recordings";
     static void sync(Context c, SharedPreferences p) {
-        JobScheduler js = c.getSystemService(JobScheduler.class); if (p.getBoolean("cardrec", false)) { if (js.getPendingJob(REC) == null) rec(c, 0); } else js.cancel(REC);
+        JobScheduler js = c.getSystemService(JobScheduler.class); if (p.getBoolean("cardrec", false)) { if (js.getPendingJob(REC) == null) rec(c, 240_000); }   /* first look at what is there: a recording from just before a restart */ else js.cancel(REC);
         if (!p.getBoolean("spacewatch", false)) { js.cancel(SPACE); told(c).delete(); } else if (js.getPendingJob(SPACE) == null) js.schedule(new JobInfo.Builder(SPACE, new ComponentName(c, CardAuto.class)).setPeriodic(24 * 3600_000L).setRequiresDeviceIdle(true).setPersisted(true).build());
     }
     /** The switches are changed in the main process, this runs in another one: read them again from the disk. */
     @SuppressWarnings("deprecation") private boolean on(String k) { return getSharedPreferences(getPackageName() + "_preferences", MODE_MULTI_PROCESS).getBoolean(k, false); }
+    /** Names of all recordings with a star. null = the system did not answer. Only the phone's own file has the star: moved to the card, a favourite would lose it. */
+    static Set<String> stars(Context c) {
+        try (android.database.Cursor k = c.getContentResolver().query(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), new String[]{"_display_name"}, "is_favorite=1", null, null)) { if (k == null) return null; Set<String> s = new HashSet<>(); while (k.moveToNext()) s.add(k.getString(0)); return s; }
+        catch (RuntimeException e) { android.util.Log.e(App.TAG, "favourites", e); return null; }
+    }
     private void again(long later) { if (on("cardrec")) rec(this, later); }
     /** later = 0: sleep until a sound file is added; otherwise look again after that time. */
     static void rec(Context c, long later) {
@@ -37,9 +42,11 @@ public class CardAuto extends JobService {
     @Override public boolean onStartJob(JobParameters p) {
         if (p.getJobId() == SPACE) { if (on("spacewatch")) { File f = CardJob.phone(); space(this, f.getUsableSpace(), f.getTotalSpace(), System.currentTimeMillis()); } return false; }
         if (!on("cardrec")) return false;
-        File[] a = new File(CardJob.phone(), DIR).listFiles(); long now = System.currentTimeMillis(); boolean fresh = false; List<String> l = new ArrayList<>();
-        if (a != null) for (File f : a) if (f.isFile() && !f.getName().startsWith(".")) { if (now - f.lastModified() < 180_000) fresh = true; else l.add(DIR + "/" + f.getName()); }
-        boolean again = fresh; if (l.isEmpty() || CardJob.card(this) == null || CardJob.busy()) { again(again || CardJob.busy() ? 240_000 : 0); return false; }   // no card: the recordings simply stay on the phone
-        CardJob.start(this, "move", l, null, r -> new Thread(() -> { CardJob.afterMove(this, r); CardJob.UI.post(() -> { again(again ? 240_000 : 0); jobFinished(p, false); }); }).start()); return true;
+        Set<String> star = stars(this); File[] a = star == null ? null : new File(CardJob.phone(), DIR).listFiles(); long now = System.currentTimeMillis(); boolean fresh = false; List<String> l = new ArrayList<>();
+        if (a != null) for (File f : a) if (f.isFile() && !f.getName().startsWith(".") && !star.contains(f.getName())) { if (now - f.lastModified() < 180_000) fresh = true; else l.add(DIR + "/" + f.getName()); }
+        boolean again = fresh, busy = CardJob.busy() || CardActivity.busyHere; if (l.isEmpty() || CardJob.card(this) == null || busy) { again(again || busy ? 240_000 : 0); return false; }   // no card: the recordings simply stay on the phone
+        CardJob.start(this, "move", l, null, r -> new Thread(() -> {
+            Set<String> late = stars(this); List<String> go = new ArrayList<>(); for (String s : r) { CardMover.Line m = CardMover.result(s); if (late != null && m != null && !late.contains(m.rel.substring(m.rel.lastIndexOf('/') + 1))) go.add(s); }   // it may have got its star during the copy
+            CardJob.afterMove(this, go); CardJob.UI.post(() -> { again(again ? 240_000 : 0); jobFinished(p, false); }); }).start()); return true;
     }
 }

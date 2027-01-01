@@ -1,8 +1,8 @@
 package org.x6711.extras;
 import java.util.*;
 /**
- * Frame statistics without any work during the game: Android's display service counts the time between two pictures of every window anyway.
- * We read that table when the game comes to the front and when it leaves, and use the difference. Plain Java, tested on the laptop.
+ * Frame statistics without any work during the game: Android's display service can count the time between two pictures of every window.
+ * We switch that on when the game comes to the front, and read the table and switch it off when the game leaves. Plain Java, tested on the laptop.
  */
 final class GameFrames {
     /** Pictures per time step (milliseconds) of the windows of one app, by window name. */

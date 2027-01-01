@@ -34,7 +34,7 @@ final class GameLevers implements GameUndo.Io {
         ContentResolver r = app.getContentResolver(); Log.i(Features.TAG, "game: " + n + (back ? " back to " : " = ") + (v == null ? "standard" : v.trim().replace('\n', ' ')));
         switch (n) {
             case "rate": {
-                if (back && app.prefs.contains("saved_rate")) { app.prefs.edit().putString("saved_rate", v).commit(); return; }   // another app with its own speed is already in front: it puts back our old value
+                if (app.prefs.contains("saved_rate")) { app.prefs.edit().putString("saved_rate", v).commit(); if (back) { app.features.watch.speed(); return; } }   // an app with its own speed is in front too, perhaps the game itself: it puts back what is noted here, so the note must follow every change of ours. Without ours its own speed counts again
                 String[] x = v.split("\\|", 2); put(r, "peak_refresh_rate", x[1]); put(r, "min_refresh_rate", x[0]); return; }
             case "over60": { Object g = call(cls("android.app.IGameManagerService$Stub"), "asInterface", new Class<?>[]{IBinder.class}, service("game")); H.call(g, "toggleGameDefaultFrameRate", new Class<?>[]{boolean.class}, !"true".equals(v)); return; }
             case "bright": Settings.System.putString(r, Settings.System.SCREEN_BRIGHTNESS_MODE, v); return;
@@ -59,12 +59,17 @@ final class GameLevers implements GameUndo.Io {
     /** Android itself lifts this when our process dies. Home and recents only stop when both are switched off. */
     private void bars(String v) { H.call(bar, "disable", new Class<?>[]{int.class}, v.equals("full") ? EXPAND | HOME | RECENT | SEARCH : v.equals("shade") ? EXPAND : 0); bars = v; }
 
+    /** Needs EXPAND_STATUS_BAR, an ordinary permission that every app gets by asking in its manifest. */
+    void openShade() { H.call(bar, "expandNotificationsPanel"); }
+
+    /** "Reset app preferences" in Settings takes this right away, without a word to the root helper. */
+    boolean mayZen() { return nm().isNotificationPolicyAccessGranted(); }
     private NotificationManager nm() { return app.getSystemService(NotificationManager.class); }
     /** Our own "Gaming" mode in Settings > Modes. What the owner changes there stays: Android keeps his changes against ours. */
     private void zen(String calls) {
         NotificationManager m = nm(); String id = st.p.getString("zen_rule", null); android.net.Uri u = Condition.newId(app).appendPath("game").build();
         if (calls.isEmpty()) { if (id != null) m.setAutomaticZenRuleState(id, new Condition(u, "No game", Condition.STATE_FALSE, Condition.SOURCE_CONTEXT)); return; }
-        if (!m.isNotificationPolicyAccessGranted()) throw new IllegalStateException("no Do Not Disturb right yet");   // the root helper gives it within a second or two
+        if (!mayZen()) { config.run(); throw new IllegalStateException("no Do Not Disturb right yet"); }   // the new list asks the root helper, which gives it within a second or two
         ZenPolicy z = new ZenPolicy.Builder().allowAlarms(true).allowMedia(true).allowSystem(false).allowReminders(false).allowEvents(false)
             .allowCalls(calls.equals("none") ? ZenPolicy.PEOPLE_TYPE_NONE : calls.equals("favourites") ? ZenPolicy.PEOPLE_TYPE_STARRED : ZenPolicy.PEOPLE_TYPE_ANYONE).allowRepeatCallers(!calls.equals("none"))
             .allowMessages(ZenPolicy.PEOPLE_TYPE_NONE).allowConversations(ZenPolicy.CONVERSATION_SENDERS_NONE).showPeeking(false).showFullScreenIntent(false).showStatusBarIcons(true).showInNotificationList(true).showBadges(true).build();
@@ -92,6 +97,10 @@ final class GameLevers implements GameUndo.Io {
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("picture size", e); }
         if (cur != want) H.call(g, "setGameMode", new Class<?>[]{String.class, int.class}, pkg, want);
     }
+
+    /** Android's own mode of this app now, 0 = Android does not see it as a game and refuses another picture size. */
+    int modeOf(String pkg) { Object g = app.getSystemService("game"); return g == null ? 0 : (Integer) H.call(g, "getGameMode", new Class<?>[]{String.class}, pkg); }
+    boolean scales(String pkg) { return modeOf(pkg) != 0; }
 
     static Class<?> cls(String n) { return H.cls(n); }
     static Object call(Class<?> k, String m, Class<?>[] t, Object... a) {

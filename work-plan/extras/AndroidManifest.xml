@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="16" android:versionName="4.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="25" android:versionName="5.6">
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.REBOOT"/>
+    <uses-permission android:name="android.permission.POWER_SAVER"/>
     <uses-permission android:name="android.permission.LOCK_DEVICE"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
@@ -40,6 +41,7 @@
     <uses-permission android:name="android.permission.ACCESS_FPS_COUNTER"/>
     <uses-permission android:name="android.permission.MANAGE_GAME_MODE"/>
     <uses-permission android:name="android.permission.STATUS_BAR"/>
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
     <uses-permission android:name="android.permission.UPDATE_DEVICE_STATS"/>
     <uses-permission android:name="android.permission.DUMP"/>
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
@@ -52,9 +54,16 @@
     <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
     <uses-permission android:name="android.permission.OBSERVE_APP_USAGE"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.TETHER_PRIVILEGED"/>
+    <!-- switches off the second icon of Google Wallet; needs its line in the privapp file, or the phone does not start -->
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"/>
+    <!-- games: microphone off and on, music keys, the text "I am playing" -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL"/>
+    <uses-permission android:name="android.permission.SEND_SMS"/>
     <queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/><package android:name="org.x6711.voiptest"/></queries>
     <application android:name=".App" android:label="@string/app" android:icon="@drawable/ic" android:persistent="true" android:defaultToDeviceProtectedStorage="true"
-        android:directBootAware="true" android:theme="@android:style/Theme.DeviceDefault.Settings" android:allowBackup="false" android:hasCode="true">
+        android:directBootAware="true" android:theme="@android:style/Theme.DeviceDefault.Settings" android:allowBackup="false" android:allowClearUserData="false" android:hasCode="true">
         <!-- rows with a list of choices on the Settings pages; the switches come from the provider -->
         <activity android:name=".Choice" android:exported="false" android:theme="@style/Popup" android:excludeFromRecents="true" android:taskAffinity=""/>
         <activity-alias android:name=".CallVolume" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_gain">
@@ -65,6 +74,16 @@
             <meta-data android:name="com.android.settings.keyhint" android:value="callgain"/>
             <meta-data android:name="words" android:value="loud,low voice,earpiece"/>
             <meta-data android:name="com.android.settings.title" android:resource="@string/c_gain"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".LouderMedia" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_loud">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.sound"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="volume_controls_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="-178"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="louder"/>
+            <meta-data android:name="words" android:value="volume booster,loudness,quiet video,speaker,music"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_loud"/>
             <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
         </activity-alias>
         <activity-alias android:name=".Vibration" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_vib">
@@ -104,6 +123,11 @@
         <!-- lists that need a page of their own, each opened from a row on a Settings page -->
         <activity android:name=".AppPick" android:exported="false" android:theme="@style/Page"/>
         <activity android:name=".Recordings" android:exported="false" android:theme="@style/Page"/>
+        <!-- plays the call recordings; for other sound files only when no other app can (Files by Google can only after its first start): priority below 0 -->
+        <activity android:name=".Player" android:exported="true" android:process=":card" android:theme="@style/Popup" android:label="Play audio" android:taskAffinity="" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode|fontScale|layoutDirection|locale">
+            <intent-filter android:priority="-10"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content"/><data android:mimeType="audio/*"/><data android:mimeType="application/ogg"/></intent-filter>
+        </activity>
         <activity android:name=".BatteryActivity" android:exported="false" android:theme="@style/Page"/>
         <activity android:name=".LockActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:label="@string/l_lock"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density" android:theme="@style/Page"/>
@@ -247,6 +271,25 @@
             <meta-data android:name="com.android.settings.title" android:resource="@string/c_keep"/>
             <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
         </activity-alias>
+        <activity-alias android:name=".AnimSpeed" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_anim">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.display"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="category_other"/>
+            <meta-data android:name="com.android.settings.order" android:value="13"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="anim"/>
+            <meta-data android:name="words" android:value="animations,animation scale,faster,transition"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_anim"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".OldShots" android:targetActivity=".Choice" android:exported="true" android:label="@string/c_shot">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.storage"/>
+            <meta-data android:name="com.android.settings.order" android:value="149"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="shot_keep"/>
+            <meta-data android:name="words" android:value="screenshots,delete old,recycle bin,free up space"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/c_shot"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
         <receiver android:name=".FeatureReceiver" android:exported="false" android:directBootAware="true"/>
         <service android:name=".CleanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".tiles.AdBlock" android:exported="true" android:label="@string/t_adblock" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
@@ -340,7 +383,7 @@
             <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
             <meta-data android:name="com.android.settings.order" android:value="11"/>
             <meta-data android:name="com.android.settings.keyhint" android:value="gameui_row"/>
-            <meta-data android:name="words" android:value="gaming,game mode,fps,ping,direct power,120 hz,screen recording"/>
+            <meta-data android:name="words" android:value="gaming,game mode,fps,ping,direct power,120 hz,screen recording,microphone off,mute,volume key,floating window,bubble,apps over the game,auto reply,sms,missed call"/>
             <meta-data android:name="com.android.settings.title" android:resource="@string/gameui_row"/>
             <meta-data android:name="com.android.settings.summary" android:resource="@string/gameui_row_s"/>
         </activity-alias>
@@ -348,11 +391,22 @@
         <service android:name=".GameUiRecorder" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".GameUiTile" android:exported="true" android:label="@string/gameui_tile" android:icon="@drawable/gameui_game" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <activity android:name=".AppOutPage" android:exported="false" android:theme="@style/Page"/>
+        <activity-alias android:name=".AppOutRow" android:targetActivity=".AppOutPage" android:exported="true" android:label="@string/out_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.apps"/>
+            <meta-data android:name="com.android.settings.order" android:value="10"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="app_out"/>
+            <meta-data android:name="words" android:value="uninstall,delete apps,unused apps,free up space,bloatware,get an app back,play store"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/out_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/out_s"/>
+        </activity-alias>
         <!-- more help for games -->
         <service android:name=".GameInboxService" android:exported="true" android:label="@string/gamemore_inbox" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
             <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing"/>
         </service>
+        <receiver android:name=".GameSmsSent" android:exported="false"/>
         <activity android:name=".GameInboxPage" android:exported="false" android:theme="@style/CardPage" android:excludeFromRecents="true" android:taskAffinity="" android:enableOnBackInvokedCallback="false"/>
         <activity android:name=".GameVideos" android:exported="false" android:process=":card" android:theme="@style/CardPage" android:launchMode="singleTop" android:enableOnBackInvokedCallback="false"/>
         <activity android:name=".DayTimersPage" android:exported="false" android:theme="@style/Page"/>
@@ -408,6 +462,55 @@
             <meta-data android:name="words" android:value="screen time,digital wellbeing,app limit,usage"/>
             <meta-data android:name="com.android.settings.title" android:resource="@string/day_timers"/>
             <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <!-- keep messages. The service is off and is switched on only while the owner uses it (Keep.java). It starts only after the first unlock. -->
+        <service android:name=".KeepService" android:enabled="false" android:exported="true" android:directBootAware="false" android:label="@string/keep_t" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing"/>
+        </service>
+        <activity android:name=".KeepPage" android:exported="false" android:label="@string/keep_t" android:theme="@style/Page" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"/>
+        <activity-alias android:name=".KeepRow" android:targetActivity=".KeepPage" android:exported="true" android:label="@string/keep_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.notifications"/>
+            <meta-data android:name="com.android.settings.group_key" android:value="general_notifications_category"/>
+            <meta-data android:name="com.android.settings.order" android:value="5"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="keep_row"/>
+            <meta-data android:name="words" android:value="message history,deleted messages,notification history,whatsapp,important,urgent,ring,alarm"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/keep_t"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity-alias android:name=".DayHotRow" android:targetActivity=".Choice" android:exported="true" android:label="@string/day_hot">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.wireless"/>
+            <meta-data android:name="com.android.settings.order" android:value="26"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="day_hot"/>
+            <meta-data android:name="words" android:value="hotspot,tethering,data limit,data cap,share internet"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/day_hot"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <activity android:name=".AutoPage" android:exported="false" android:theme="@style/Page"/>
+        <activity android:name=".AutoEdit" android:exported="false" android:theme="@style/Page" android:enableOnBackInvokedCallback="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode|fontScale|layoutDirection|locale"/>
+        <activity-alias android:name=".AutoRow" android:targetActivity=".AutoPage" android:exported="true" android:label="@string/auto_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.system"/>
+            <meta-data android:name="com.android.settings.order" android:value="-254"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="auto_row"/>
+            <meta-data android:name="words" android:value="automation,modes,schedule,night,bedtime,silent,profiles,when i am at home"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/auto_t"/>
+            <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
+        </activity-alias>
+        <!-- its own process, which ends when the page is left: then the computer has no connection any more -->
+        <activity android:name=".PadPage" android:exported="false" android:process=":pad" android:theme="@style/Page" android:launchMode="singleTop" android:excludeFromRecents="true" android:taskAffinity="" android:enableOnBackInvokedCallback="false" android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|layoutDirection|locale"/>
+        <activity-alias android:name=".PadRow" android:targetActivity=".PadPage" android:exported="true" android:label="@string/pad_t">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.connect"/>
+            <meta-data android:name="com.android.settings.order" android:value="9"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="pad_row"/>
+            <meta-data android:name="words" android:value="mouse,remote control,pc,laptop,presentation,bluetooth keyboard"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/pad_t"/>
+            <meta-data android:name="com.android.settings.summary" android:resource="@string/pad_s"/>
         </activity-alias>
     </application>
 </manifest>

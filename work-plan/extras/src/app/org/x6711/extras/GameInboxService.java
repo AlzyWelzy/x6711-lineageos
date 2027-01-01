@@ -30,9 +30,11 @@ public class GameInboxService extends NotificationListenerService {
         Mail m = new Mail(); m.key = s.getKey(); m.pkg = s.getPackageName(); m.open = n.contentIntent; m.stamp = s.getPostTime(); String title = str(e.getCharSequence(Notification.EXTRA_TITLE)), text = str(e.getCharSequence(Notification.EXTRA_TEXT)), person = title;
         if (missed) { m.who = title; m.text = text.isEmpty() ? "Missed call" : text; person = title + "\n" + text; }
         else if (!l.isEmpty()) { Message x = l.get(l.size() - 1); if (x.getSenderPerson() == null) return null;   // written by the owner himself
-            String from = str(x.getSenderPerson().getName()), chat = str(e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)); m.who = from.isEmpty() ? title : chat.isEmpty() || chat.equals(from) ? from : from + ", " + chat; m.text = str(x.getText()); if (m.text.isEmpty()) m.text = "Photo or file"; m.stamp = x.getTimestamp(); person = from.isEmpty() ? title : from; }
-        else { m.who = title; m.text = text; }
+            String from = str(x.getSenderPerson().getName()), chat = str(e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)); m.who = from.isEmpty() ? title : chat.isEmpty() || chat.equals(from) ? from : from + ", " + chat; m.text = str(x.getText()); if (Keep.redacted(m.text)) m.text = HIDDEN; if (m.text.isEmpty()) m.text = "Photo or file"; m.stamp = x.getTimestamp(); person = from.isEmpty() ? title : from; }
+        else { m.who = title; m.text = Keep.redacted(text) ? HIDDEN : text; }
         for (String p : person.split("\n")) if (stars.contains(p.trim().toLowerCase(Locale.ROOT))) m.important = true; return m; }
+    /** Android hands over a changed copy when a message looks like it holds a code: no sender, no text. */
+    static final String HIDDEN = "New message, maybe with a code. Open it to read it.";
     private static String str(CharSequence s) { return s == null ? "" : s.toString(); }
     /** Names of the contacts with a star. Kept in memory only while a game runs. */
     private static Set<String> favourites(Context c) {

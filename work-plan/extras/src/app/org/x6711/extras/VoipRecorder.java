@@ -11,8 +11,9 @@ import java.util.*;
 /** Records WhatsApp calls (both voices, mixed) while the phone is in internet-call mode. The owner sees a notification; no sound is added to the call. */
 class VoipRecorder implements AudioManager.OnModeChangedListener {
     static final String TAG = App.TAG, CH = "voip";
+    private static final int LOOK = 3000;
     static final String[] APPS = {"com.whatsapp", "com.whatsapp.w4b"};
-    final App app; final AudioManager am; final Handler h; boolean enabled; Session cur; private boolean stopped; private int tries;
+    final App app; final AudioManager am; final Handler h; boolean enabled; Session cur; private boolean stopped; private int tries, silent;
     VoipRecorder(App a) {
         app = a; am = a.getSystemService(AudioManager.class);
         HandlerThread t = new HandlerThread("voip"); t.start(); h = new Handler(t.getLooper());
@@ -31,17 +32,22 @@ class VoipRecorder implements AudioManager.OnModeChangedListener {
         if (mode == AudioManager.MODE_IN_COMMUNICATION && enabled) { if (cur == null && !stopped) h.post(probe); }
         else { if (mode == AudioManager.MODE_NORMAL) stopped = false; tries = 0; end(); }   // "Stop" counts for the whole call, also after a SIM call in between
     }
-    /** The call may belong to another app: start only when WhatsApp itself is playing or recording. */
+    /** The call may belong to another app: start only when WhatsApp itself plays a voice or uses the microphone for a call. Its microphone alone can be a voice message. */
     final Runnable probe = new Runnable() { @Override public void run() {
         if (!enabled || cur != null || stopped || am.getMode() != AudioManager.MODE_IN_COMMUNICATION) return;
         if (app.sim.cur != null) { h.postDelayed(this, 300); return; }   // a SIM call is being recorded: never two recordings of one conversation
         Set<Integer> uids = uids(); if (uids.isEmpty()) return;
-        if (active(uids)) { Session[] me = new Session[1]; Session s = me[0] = new Both(uids, () -> { if (cur == me[0]) { end(); again(); } }); if (s.open()) { cur = s; s.start(); s.show(true); } else again(); }
+        if (active(uids, false)) { Session[] me = new Session[1]; Session s = me[0] = new Both(uids, () -> { if (cur == me[0]) { end(); again(); } }); if (s.open()) { cur = s; s.start(); s.show(true); silent = 0; h.postDelayed(watch, LOOK); } else again(); }
         else h.postDelayed(this, 300);
+    } };
+    /** Another app can keep the phone in internet-call mode after the WhatsApp call: about ten seconds without WhatsApp sound or microphone end the recording. If the call was only on hold, a new one starts when it goes on. */
+    final Runnable watch = new Runnable() { @Override public void run() {
+        if (cur == null) return; silent = active(uids(), true) ? 0 : silent + 1;
+        if (silent < 4) h.postDelayed(this, LOOK); else { Log.i(TAG, "WhatsApp is quiet: recording ended"); end(); h.removeCallbacks(probe); h.post(probe); }
     } };
     /** Handler thread: the recorder could not start, or broke off during the call. */
     void again() { if (++tries < 4) h.postDelayed(probe, 1000); else Session.tell(app, "This WhatsApp call could not be recorded completely"); }
-    void end() { Session s = cur; cur = null; if (s != null) { s.finish(); s.show(false); } }
+    void end() { h.removeCallbacks(watch); Session s = cur; cur = null; if (s != null) { s.finish(); s.show(false); } }
     Set<Integer> uids() {
         Set<Integer> r = new HashSet<>();
         for (String p : APPS) try { r.add(app.getPackageManager().getPackageUid(p, 0)); } catch (Exception e) { /* not installed */ }
@@ -53,11 +59,13 @@ class VoipRecorder implements AudioManager.OnModeChangedListener {
         for (Object c : now) { int u = uid(c); if (u >= 100000 && own.contains(u % 100000)) r.add(u); }
         return r;
     }
-    boolean active(Set<Integer> uids) {
-        for (AudioPlaybackConfiguration c : am.getActivePlaybackConfigurations()) if (c.getAudioAttributes().getUsage() == AudioAttributes.USAGE_VOICE_COMMUNICATION && uids.contains(uid(c))) return true;
-        for (AudioRecordingConfiguration c : am.getActiveRecordingConfigurations()) if (uids.contains(uid(c))) return true;
+    boolean active(Set<Integer> uids, boolean orMic) {
+        for (AudioPlaybackConfiguration c : am.getActivePlaybackConfigurations()) if (c.getAudioAttributes().getUsage() == AudioAttributes.USAGE_VOICE_COMMUNICATION && started(c) && uids.contains(uid(c))) return true;
+        for (AudioRecordingConfiguration c : am.getActiveRecordingConfigurations()) if ((orMic || c.getClientAudioSource() == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) && uids.contains(uid(c))) return true;   // a voice message uses another source
         return false;
     }
+    /** This app also gets the players that are paused or were never started. */
+    static boolean started(AudioPlaybackConfiguration c) { return (Integer) H.call(c, "getPlayerState") == 2; }
     static int uid(Object c) { try { return (Integer) c.getClass().getMethod("getClientUid").invoke(c); } catch (Exception e) { Log.e(TAG, "uid", e); return -1; } }
     /** The microphone is the clock. The other side's audio is read without waiting and kept in a small queue. */
     class Both extends Session {

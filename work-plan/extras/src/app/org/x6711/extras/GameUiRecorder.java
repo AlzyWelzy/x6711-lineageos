@@ -17,7 +17,7 @@ import java.util.*;
  * in memory and writes it when asked. Runs only between start and stop; ends by itself with the game, when the phone gets hot or the storage is full.
  */
 public class GameUiRecorder extends Service {
-    static final String CH = "game_video"; private static final int N = 7103; private static final long KEEP_US = 31_000_000; private static final int KEEP_BYTES = 48 << 20;
+    static final String CH = "game_video"; private static final int N = 7105; private static final long KEEP_US = 31_000_000; private static final int KEEP_BYTES = 48 << 20;
     private static GameUiRecorder now;
     static boolean running(String mode) { return now != null && mode.equals(now.mode); }
     static void ask(Context c, String mode) { stop(c); c.startActivity(new Intent(c, GameUiAsk.class).putExtra("mode", mode).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }

@@ -17,7 +17,8 @@ final class GameUi implements GameEngineApi.Listener {
     static GameEngine engine(Context c) { return App.of(c).features.game; }
     private GameUi(App a) {
         app = a; game = engine(a); h = new Handler(a.getMainLooper()); videoOff = () -> GameUiRecorder.stop(a);
-        a.prefs.edit().putString("gameshot", "0").commit(); balance(a, null); allow(a, on(a)); game.addListener(this); }
+        look = () -> Features.safe("game view", () -> { String p = waits; waits = null; if (p != null && p.equals(game.status().game) && game.playing()) view(p); });
+        a.prefs.edit().putString("gameshot", "0").commit(); balance(a, null); AppVolume.giveBack(a.prefs); allow(a, on(a)); game.addListener(this); }
 
     static boolean on(Context c) { return "true".equals(engine(c).get(null, "on")); }
     static void enable(Context c, boolean on) { engine(c).set(null, "on", String.valueOf(on)); allow(c, on); }
@@ -29,20 +30,31 @@ final class GameUi implements GameEngineApi.Listener {
     @Override public void gameFront(String pkg) {
         NotificationManager nm = app.getSystemService(NotificationManager.class); nm.cancel(N_BACK); nm.cancel(N_CARD); h.removeCallbacks(videoOff);
         if (panel != null && !panel.pkg.equals(pkg)) { panel.close(); panel = null; }
-        balance(app, pkg);
-        String show = opt(app, pkg, "ui_show", "panel"); if (show.equals("none")) { if (panel != null) { panel.close(); panel = null; } return; }
-        if (!Settings.canDrawOverlays(app)) { Log.w(TAG, "may not draw over apps"); message("The game panel is not allowed yet. If this stays, switch game mode off and on."); return; }
+        balance(app, pkg); steps(app, pkg); asked = 0; view(pkg); }
+    /** The root helper needs a moment to give the right to draw over games: after game mode was switched on, or after Android was told to forget all app settings. So look again while the game is open. */
+    private int asked; private String waits; private final Runnable look;
+    private void view(String pkg) {
+        h.removeCallbacks(look); waits = null; String show = opt(app, pkg, "ui_show", "panel"); if (show.equals("none")) { if (panel != null) { panel.close(); panel = null; } return; }
+        if (!Settings.canDrawOverlays(app)) {
+            if (asked++ == 0) Log.w(TAG, "may not draw over apps yet");
+            if (asked == 8) allow(app, false); else if (asked == 10) allow(app, on(app));   // the helper does it once for each switching on, so ask it again
+            if (asked == 20) message("The game panel is not allowed yet. If this stays, switch game mode off and on.");
+            waits = pkg; h.postDelayed(look, asked < 20 ? 1000 : 10000); return; }
+        if (asked >= 8 && asked < 10) allow(app, on(app));   // the right came while the wish was taken back: wish it again, or the helper takes the right away
         if (panel == null) panel = new GameUiPanel(this, pkg);
         panel.show(show); }
+    private void rest() { h.removeCallbacks(look); waits = null; if (asked >= 8 && asked < 10) allow(app, on(app)); asked = 0; }
     @Override public void gameAway(String pkg) {
-        balance(app, null); if (panel != null) panel.hide(); h.removeCallbacks(videoOff); h.postDelayed(videoOff, 3000);
+        rest();
+        balance(app, null); steps(app, null); if (panel != null) panel.hide(); h.removeCallbacks(videoOff); h.postDelayed(videoOff, 3000);
         if (!opt(app, null, "ui_back", "true").equals("true")) return;
         Intent i = app.getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return;
         PendingIntent pi = PendingIntent.getActivity(app, 0, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         app.getSystemService(NotificationManager.class).notify(N_BACK, Features.note(app, BACK, "Way back to the game", NotificationManager.IMPORTANCE_DEFAULT).setSmallIcon(R.drawable.gameui_game).setContentTitle("Back to " + name(app, pkg)).setContentText("You left the game. Tap to return.")
             .setContentIntent(pi).setOngoing(true).setRequestPromotedOngoing(true).setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis()).setTimeoutAfter(15 * 60000L).build()); }
     @Override public void gameOver(String pkg, GameEngineApi.Session s) {
-        balance(app, null); if (panel != null) { panel.close(); panel = null; } h.removeCallbacks(videoOff); GameUiRecorder.stop(app);
+        rest();
+        balance(app, null); steps(app, null); AppVolume.giveBack(app.prefs); if (panel != null) { panel.close(); panel = null; } h.removeCallbacks(videoOff); GameUiRecorder.stop(app);
         NotificationManager nm = app.getSystemService(NotificationManager.class); nm.cancel(N_BACK);
         if (s == null || !opt(app, null, "ui_card", "true").equals("true")) return;
         PendingIntent pi = PendingIntent.getActivity(app, 1, new Intent(app, GameUiPage.class).putExtra("screen", "records").putExtra("pkg", pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -54,6 +66,9 @@ final class GameUi implements GameEngineApi.Listener {
     static String name(Context c, String pkg) { try { return c.getPackageManager().getApplicationInfo(pkg, 0).loadLabel(c.getPackageManager()).toString(); } catch (Exception e) { return pkg; } }
     static Drawable icon(Context c, String pkg) { try { return c.getPackageManager().getApplicationIcon(pkg); } catch (Exception e) { return c.getDrawable(R.drawable.gameui_game); } }
     static void play(Context c, String pkg) { Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+
+    /** "Clearer steps and voices" for the game in front; null = no game. Nothing is stored: after a crash of this app Louder.start takes an old effect away. */
+    static void steps(Context c, String pkg) { App.of(c).features.louder.game(pkg != null && opt(c, pkg, "ui_steps", "false").equals("true") ? pkg : null); }
 
     /** Sound balance of one game: -100 = only left, 100 = only right. It only makes one side quieter. pkg null = the owner's own value again. */
     static void balance(Context c, String pkg) {

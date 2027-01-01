@@ -21,44 +21,49 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
     private static final String MOBILE = "s:mobile_data_preferred_uids";
     static GameMore it;
     final App app; final GameEngine game; final Handler h; Ears ears; Stayer stayer; final GameUndo undo; private final GameStore store; private final SharedPreferences.OnSharedPreferenceChangeListener choice;
-    private String front, session, root = ""; private boolean call; private long calm; final GameInbox inbox = new GameInbox(); private final GameMoreLogic.Break pause = new GameMoreLogic.Break();
+    private String front, session, root = ""; private boolean call; private long calm; final GameInbox inbox = new GameInbox(); private final GameMoreLogic.Break pause = new GameMoreLogic.Break(); final GameMic mic;
 
     /** Called once when the app starts. Posted after GameUi, so the engine exists. */
-    static void start(App a) { new Handler(a.getMainLooper()).post(() -> Features.safe("gamemore", () -> { if (it == null) { it = new GameMore(a); it.begin(); } })); }
+    static void start(App a) { Features.safe("microphone", () -> GameMic.repair(a)); new Handler(a.getMainLooper()).post(() -> Features.safe("gamemore", () -> { if (it == null) { it = new GameMore(a); it.begin(); } })); }
     static String rootLines() { try { return it == null ? "" : it.root(); } catch (RuntimeException e) { Log.e(Features.TAG, "game help lines", e); return ""; } }   // without a line the helper puts things back
     GameMore(App a) {
-        app = a; game = GameUi.engine(a); h = new Handler(a.getMainLooper()); store = new GameStore(a); ears = new GameEars(a, () -> Features.safe("ears", this::refresh)); stayer = new GameStay(a);
+        app = a; mic = new GameMic(this); game = GameUi.engine(a); h = new Handler(a.getMainLooper()); store = new GameStore(a); ears = new GameEars(a, () -> Features.safe("ears", this::refresh)); stayer = new GameStay(a);
         undo = new GameUndo(this, new GameUndo.Disk() { @Override public String load() { return store.p.getString("undo_more", ""); } @Override public void save(String s) { if (!store.p.edit().putString("undo_more", s).commit()) throw new IllegalStateException("not saved"); } });
-        choice = (p, k) -> { if (k != null && k.startsWith("o_") && (k.contains("/ui_m_") || k.endsWith("/on"))) h.post(() -> Features.safe("game choice", this::refresh)); }; }
+        choice = (p, k) -> { if (k != null && k.startsWith("o_") && (k.contains("/ui_m_") || k.endsWith("/on"))) h.post(() -> Features.safe("game choice", () -> { if (k.endsWith(GameFloats.KEY)) hold = Collections.emptyList(); refresh(); })); }; }
     /** First repairs what a crash or a restart left behind. */
     void begin() { store.p.registerOnSharedPreferenceChangeListener(choice); game.addListener(this); refresh(); }
 
     private String opt(String key, String std) { return GameUi.opt(app, session, key, std); }
     private boolean yes(String key) { return "true".equals(opt(key, "false")); }
+    /** The game in front, or null. */
+    String playing() { return front; }
     static long now() { return SystemClock.elapsedRealtime(); }
 
     // ---------------------------------------------------------------- the engine tells us
     @Override public void gameFront(String pkg) {
-        if (session == null || !session.equals(pkg)) { end(); session = pkg; inbox.clear(); } front = pkg; pause.front(now()); coolOff(); armed = 0; app.getSystemService(NotificationManager.class).cancel(N_INBOX);
-        if (!opt("ui_m_inbox", "off").equals("off")) Features.safe("messages", () -> GameInboxService.want(app, true)); refresh(); held(); }
+        if (session == null) GameSms.begins(app, pkg); if (session == null || !session.equals(pkg)) { end(); session = pkg; inbox.clear(); } front = pkg; pause.front(now()); coolOff(); armed = 0; app.getSystemService(NotificationManager.class).cancel(N_INBOX);
+        if (!opt("ui_m_inbox", "off").equals("off")) Features.safe("messages", () -> { GameInboxService.want(app, true);
+            if (!app.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(app, GameInboxService.class))) app.writeConfig(); });   // "Reset app preferences" took the right: the root helper looks again, and then Android connects by itself
+        refresh(); held(); }
     @Override public void gameAway(String pkg) {
         if (front == null) return; front = null; left++; pause.away(now()); refresh(); Features.safe("messages", () -> GameInboxService.want(app, false)); lineAt = 0; list(); breakHint(); arm(); }
     @Override public void gameOver(String pkg, GameEngineApi.Session s) { if (session != null && !session.equals(pkg)) return; if (front != null) gameAway(pkg); end(); refresh(); }
     @Override public void numbers(GameEngineApi.Status s) {}
     @Override public void message(String text) {}
-    private void end() { front = null; session = null; hold = Collections.emptyList(); scan++; stay(null); }
+    private void end() { if (session != null) GameSms.over(app); mic.forget(); front = null; session = null; hold = Collections.emptyList(); scan++; stay(null); }
 
     // ---------------------------------------------------------------- one place that brings everything to the wanted state
     void refresh() {
         final boolean f = front != null, askEars = f && yes("ui_m_ears"); final String key = f ? opt("ui_m_wipekey", "off") : "off"; h.removeCallbacks(again);
-        Features.safe("call signs", () -> listen(askEars || !key.equals("off"))); final boolean wantEars = askEars && listening /* nobody would tell us about a call */, c = listening && isCall(); if (c) calm = Long.MAX_VALUE; else if (call) calm = now() + AFTER_CALL; call = c; if (!listening) calm = 0;
-        Features.safe("stay", () -> stay(session == null ? null : opt("ui_m_stay", "off")));
+        Features.safe("call signs", () -> listen(askEars || !key.equals("off") || mic.wanted())); final boolean wantEars = askEars && listening /* nobody would tell us about a call */, c = listening && isCall(); if (c) calm = Long.MAX_VALUE; else if (call) calm = now() + AFTER_CALL; call = c; if (!listening) calm = 0;
+        Features.safe("microphone", () -> { if (mic.step(f && listening && !c) && c) say("The microphone is on again for the call"); });
+        Features.safe("stay", () -> stay(session == null || front == null && !app.getSystemService(PowerManager.class).isInteractive() ? null : opt("ui_m_stay", "off")));
         Features.safe("ears", () -> { if (wantEars || pendingEars()) { bluetooth(true); ears.open(); } });   // one part that fails must not stop the others from putting things back
         Map<String, String> want = new LinkedHashMap<>(); boolean quiet = !c && now() >= calm;
         if (!wantEars) mine.clear(); else if (quiet) { Features.safe("ears", () -> { if (ears.ready()) mine.addAll(ears.connected()); }); for (String a : mine) want.put("hfp:" + a, "0"); }
         Features.safe("stay", () -> want.putAll(net())); boolean ok = undo.apply(want); if (session == null) undoRest(); Features.safe("ears", () -> { if (!wantEars && !pendingEars()) { bluetooth(false); ears.close(); } }); for (String e : undo.errors) Log.w(Features.TAG, "game help: " + e.replaceAll("([0-9A-F]{2}:){5}[0-9A-F]{2}", "headset"));
         Features.safe("volume key", () -> wipeKey(listening && !c && !key.equals("off"))); if (armed > 0 && !coolWanted()) { armed = 0; coolOff(); watchPower(false); } Features.safe("helper", this::tellRoot);
-        if (wantEars && !c && !quiet) h.postDelayed(again, calm - now() + 50); else if (!ok || listening || keyOn || askEars || !key.equals("off") || session == null && !undo.clean()) h.postDelayed(again, session == null && onlyEars() ? 10 * 60000 : CHECK); }
+        if (wantEars && !c && !quiet) h.postDelayed(again, calm - now() + 50); else if (!ok || listening || keyOn || askEars || !key.equals("off") || session == null && !undo.clean() || mic.pending()) h.postDelayed(again, session == null && onlyEars() ? 10 * 60000 : CHECK); }
     /** Only a headset waits and Bluetooth is off: its news wake us, so looking rarely is enough. */
     private boolean onlyEars() { if (ears.ready()) return false; for (String e : undo.errors) if (!e.startsWith("hfp:")) return false; return true; }
     private void undoRest() { if (undo.clean()) undo.back(); }   // forgets that the owner changed something himself during the last game
@@ -66,7 +71,7 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
     private final Set<String> mine = new LinkedHashSet<>();
     private boolean pendingEars() { return store.p.getString("undo_more", "").contains("=hfp:"); }
 
-    private void say(String t) { if (GameUi.it != null) GameUi.it.message(t); }
+    void say(String t) { if (GameUi.it != null) GameUi.it.message(t); }
 
     // ---- the real settings behind GameUndo
     @Override public String read(String n) { return n.startsWith("hfp:") ? ears.read(n.substring(4)) : Settings.Secure.getString(app.getContentResolver(), n.substring(2)); }
@@ -83,12 +88,12 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
         if (on) try { a.addOnModeChangedListener(app.getMainExecutor(), mode); a.registerAudioPlaybackCallback(sound, h); app.registerReceiver(phone, new IntentFilter("android.intent.action.PHONE_STATE"), Context.RECEIVER_EXPORTED); listening = true; } catch (RuntimeException e) { deaf(a); throw e; }   // all or nothing, so that it can be tried again
         else { listening = false; deaf(a); } }
     private void deaf(AudioManager a) { Features.safe("call signs", () -> a.removeOnModeChangedListener(mode)); Features.safe("call signs", () -> a.unregisterAudioPlaybackCallback(sound)); Features.safe("call signs", () -> app.unregisterReceiver(phone)); h.removeCallbacks(signs); }
-    private boolean isCall() { try { return realCall(); } catch (RuntimeException e) { Log.w(Features.TAG, "call signs", e); return true; } }
+    boolean isCall() { try { return realCall(); } catch (RuntimeException e) { Log.w(Features.TAG, "call signs", e); return true; } }
     /** Phone calls of both SIM cards, calls that apps report to Android, and any other app that rings or plays a call. Discord counts as voice chat unless it rings. When in doubt it is a call. */
     boolean realCall() {
         AudioManager a = app.getSystemService(AudioManager.class); int m = a.getMode(); if (m != AudioManager.MODE_NORMAL && m != AudioManager.MODE_IN_COMMUNICATION) return true;
         if (app.getSystemService(TelecomManager.class).isInCall()) return true; int own = uid(front);
-        for (AudioPlaybackConfiguration p : a.getActivePlaybackConfigurations()) { int u = p.getAudioAttributes().getUsage(); if (u != AudioAttributes.USAGE_NOTIFICATION_RINGTONE && u != AudioAttributes.USAGE_VOICE_COMMUNICATION && u != AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING) continue;
+        for (AudioPlaybackConfiguration p : a.getActivePlaybackConfigurations()) { int u = p.getAudioAttributes().getUsage(); if (!VoipRecorder.started(p) /* the Sound page of Settings leaves prepared ringtones behind */ || u != AudioAttributes.USAGE_NOTIFICATION_RINGTONE && u != AudioAttributes.USAGE_VOICE_COMMUNICATION && u != AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING) continue;
             int who = (Integer) H.call(p, "getClientUid"); if (who == own || u != AudioAttributes.USAGE_NOTIFICATION_RINGTONE && who == uid("com.discord")) continue; return true; }
         return false; }
     private int uid(String p) { if (p == null) return -1; try { return app.getPackageManager().getPackageUid(p, 0); } catch (PackageManager.NameNotFoundException e) { return -1; } }
@@ -102,8 +107,11 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
 
     // ---------------------------------------------------------------- stay on the chosen network
     private String staying; private boolean holding, letGo; private String uids;
+    /** Pressing the power key in a game must not hold mobile data for hours: our end timer stands still while the phone sleeps. */
+    private boolean screenOn; private final BroadcastReceiver dark = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { Features.safe("stay", GameMore.this::refresh); } };
+    private void watchScreen(boolean on) { if (on == screenOn) return; screenOn = on; if (on) app.registerReceiver(dark, new IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED); else app.unregisterReceiver(dark); }
     private void stay(String s) {
-        if (s != null && !s.equals("wifi") && !s.equals("mobile")) s = null; if (Objects.equals(s, staying)) return; staying = s; holding = letGo = false; uids = null; stayer.stop(); if (s == null) return; final String m = s;
+        if (s != null && !s.equals("wifi") && !s.equals("mobile")) s = null; if (Objects.equals(s, staying)) return; watchScreen(s != null); staying = s; holding = letGo = false; uids = null; stayer.stop(); if (s == null) return; final String m = s;
         stayer.start(s.equals("mobile"), GameUi.opt(app, null, "pinghost", "router"), (yes, there) -> h.post(() -> Features.safe("stay", () -> { if (m.equals(staying)) hold(yes, there); }))); }
     private void hold(boolean yes, boolean there) {
         if (yes == holding) return; holding = yes; refresh(); String n = staying.equals("wifi") ? "Wi-Fi" : "Mobile data"; if (front == null) return;
@@ -122,10 +130,10 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
     private void tellRoot() { String r = root(); if (r.equals(root)) return; root = r; app.writeConfig(); }
     /** Apps that wait. Looked up on an own thread, because all permissions of all apps are read. */
     private void held() {
-        if (!yes("ui_m_hold") || !hold.isEmpty()) return; final int n = ++scan; final String g = session; final String chats = game.get(g, "chatapps");
+        if (!yes("ui_m_hold") || !hold.isEmpty()) return; final int n = ++scan; final String g = session; final String chats = game.get(g, "chatapps") + "," + String.join(",", GameFloats.chosen(app));
         new Thread(() -> { List<String> l; try { l = GameHold.apps(app, g, chats); } catch (RuntimeException e) { Log.e(Features.TAG, "apps that wait", e); return; } final List<String> r = l; h.post(() -> Features.safe("hold", () -> { if (n == scan && g.equals(session)) { hold = r; tellRoot(); } })); }, "game-hold").start(); }
 
-    // ---------------------------------------------------------------- wipe pause with a held volume key
+    // ---------------------------------------------------------------- a held volume key: wipe pause and others, see GameKeys
     private boolean keyOn; private final GameMoreLogic.Keys keys = new GameMoreLogic.Keys(); private Object keyListener;
     private void wipeKey(boolean on) {
         if (on == keyOn) return; Class<?> t = H.cls("android.media.session.MediaSessionManager$OnVolumeKeyLongPressListener");
@@ -133,10 +141,10 @@ final class GameMore implements GameEngineApi.Listener, GameUndo.Io {
         H.call(app.getSystemService(android.media.session.MediaSessionManager.class), "setOnVolumeKeyLongPressListener", new Class<?>[]{t, Handler.class}, on ? keyListener : null, on ? h : null); keyOn = on; }
     void key(android.view.KeyEvent e) {
         boolean up = e.getKeyCode() == android.view.KeyEvent.KEYCODE_VOLUME_UP; if (!up && e.getKeyCode() != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return; int r = keys.key(e.getAction() == android.view.KeyEvent.ACTION_DOWN, e.getRepeatCount(), up, front != null && opt("ui_m_wipekey", "off").equals("up"));
-        if (r == GameMoreLogic.Keys.WIPE) { GameUiPanel p = panel(); if (front != null && !call && p != null && p.shown()) p.wipe(); }
+        if (r == GameMoreLogic.Keys.WIPE) { GameUiPanel p = panel(); if (front != null && !call && p != null && p.shown()) GameKeys.act(this, p, opt("ui_m_keydo", "wipe")); }
         else if (r != GameMoreLogic.Keys.NOTHING) app.getSystemService(AudioManager.class).adjustSuggestedStreamVolume(r == GameMoreLogic.Keys.LOUDER ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI); }
 
-    private static GameUiPanel panel() { return GameUi.it == null ? null : GameUi.it.panel; }
+    static GameUiPanel panel() { return GameUi.it == null ? null : GameUi.it.panel; }
 
     // ---------------------------------------------------------------- break hint: only when the game is left or the panel is opened
     static void panelOpened() { if (it != null) Features.safe("break", it::breakHint); }

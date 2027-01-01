@@ -3,7 +3,7 @@
 # The request (ctl/cardjob, ctl/cardlist, ctl/cardkey) is untrusted input: only known jobs, checked names and checked folders are used.
 # This shell counts with 32 bits: every size goes through stat, expr or awk, never through $(( )). Every rm target uses ${x:?}, which stops the script if x is empty.
 R=$X6711_ROOT; CTL=${X6711_CTL:-/data/user_de/0/org.x6711.extras/files/ctl}; CARDS=$R/mnt/media_rw; MEDIA=$R/data/media/0
-W=$R/mnt/phh/x6711card; OPEN=$R/data/local/x6711card.open; MARGIN=524288   # KiB always left free
+W=$R/mnt/phh/x6711card; OPEN=$R/data/local/x6711card.open; OUT=; MARGIN=524288   # KiB always left free
 JAR=/system/product/priv-app/X6711Extras/X6711Extras.apk
 umask 077
 tool() { if [ -n "$X6711_TOOL" ]; then $X6711_TOOL "$@"; else [ -n "$APK" ] || { APK=$(pm path --user 0 org.x6711.extras < /dev/null | sed -n '1s/^package://p'); [ -f "$APK" ] || APK=$JAR; }; CLASSPATH=$APK /system/bin/app_process /system/bin org.x6711.extras.CardTool "$@"; fi; }
@@ -62,14 +62,16 @@ third() { pm list packages -3 --user 0 < /dev/null | grep -qxF "package:$1"; }
 vcode() { pm list packages --user 0 --show-versioncode "$1" < /dev/null | sed -n "s/^package:$1 versionCode://p" | head -n 1; }
 halt() { i=0; while [ $i -lt 5 ]; do am stop-app --user 0 "$1" < /dev/null > /dev/null 2>&1; pgrep -u "$2" > /dev/null || return 0; sleep 1; i=$((i + 1)); done; return 1; }
 pack() { # folder: everything except caches, sockets and pipes (tar cannot store a socket)
-    cd "$1" && find . -mindepth 1 \( -path ./cache -o -path ./code_cache -o -path ./lib -o -path './.x6711*' \) -prune -o ! -type s ! -type p -print0 | tar -c --numeric-owner --null --no-recursion -T - 2> $W/tarerr; }
+    cd "$1" && { find . -mindepth 1 \( -path ./cache -o -path ./code_cache -o -path ./lib -o -path './.x6711*' \) -prune -o ! -type s ! -type p -print0 | tar -c --numeric-owner --null --no-recursion -T -; } 2> $W/tarerr; }
+moving() { # package, after pack failed on media of a running app: fine when the app only removed files meanwhile. Anything else counts as a failure: after "short read" tar stops, and everything behind that file would be missing
+    [ -s $W/tarerr ] && ! grep -vE '^(tar|find): (.*No such file or directory|had errors)$' $W/tarerr > /dev/null; }
 
 # ---------- 1. apps with their data ----------
 seal() { # package date part folder-to-write : data on stdin
     s=$(tool seal $W/key "app|$1|$2|$3" "$4/$3.x67" 2>> $W/err) || return 1; set -- "$1" "$2" "$3" "$4" $s
     [ -n "$7" ] && [ "$(cold "$4/$3.x67")" = "$7" ] || return 1; [ $3 = meta ] || echo "part $3 $5 $6" >> $W/meta; }
 backup_one() { # package
-    local p=$1 n T uid u a try part d need; appdirs $p; third $p || { res "fail	$p	not an app you installed"; return; }
+    local p=$1 n T uid u a try part d need m; appdirs $p; third $p || { res "fail	$p	not an app you installed"; return; }
     a=$(pm path --user 0 $p < /dev/null | sed -n 's/^package://p' | head -n 1); case "$a" in /mnt/expand/*) res "fail	$p	this app is on the SD card, move it back to the phone first"; return;; esac
     [ -d "$CE" ] && [ -d "$DE" ] || { res "fail	$p	no data folder"; return; }
     uid=$(stat -c %u "$CE"); a=$(pm path --user 0 $p < /dev/null | sed -n 's/^package://p'); [ -n "$a" ] || { res "fail	$p	app file not found"; return; }
@@ -78,27 +80,29 @@ backup_one() { # package
     if [ "$FS" = vfat ]; then for d in "$@"; do u=$(du -sk "$d" | awk '{print $1}'); for part in cache code_cache .x6711old; do [ ! -d "$d/$part" ] || u=$(expr $u - "$(du -sk "$d/$part" | awk '{print $1}')"); done; ! big "$u" || { res "fail	$p	$BIG"; return; }; done; fi
     mount_ok || { res "fail	$p	$GONE"; return; }
     mkdir -p "$CARD/X6711/AppBackup/$p" || { res "fail	$p	cannot write to the card"; return; }; rm -rf "${CARD:?}/X6711/AppBackup/${p:?}/"*.part
-    for try in 1 2 3; do
+    for try in 1 2 3; do late=
         n=$(date +%Y%m%d-%H%M%S); T=$CARD/X6711/AppBackup/$p/$n.part; mkdir "$T" || break
-        { echo "pkg=$p"; echo "date=$n"; echo "version=$(vcode $p)"; echo "cert=$CERT"; echo "kib=$need"; } > $W/meta
+        { echo "pkg=$p"; echo "date=$n"; echo "version=$(vcode $p)"; echo "cert=$CERT"; echo "kib=$need"; ! pm list packages -i $p < /dev/null | grep -qxE "package:$p +installer=com\.android\.vending" || echo "play=1"; } > $W/meta
         ok=2; halt $p $uid || { rm -rf "${T:?}"; continue; }
         set -o pipefail; ok=1
-        for part in ce de ext obb media; do d=$(dirof $part); [ -d "$d" ] && [ ! -L "$d" ] || continue; ( pack "$d" ) | seal $p $n $part "$T" || { ok=0; break; }; done
+        for part in ce de ext; do d=$(dirof $part); [ -d "$d" ] && [ ! -L "$d" ] || continue; ( pack "$d" ) | seal $p $n $part "$T" || { ok=0; break; }; done
         [ $ok = 0 ] || [ -z "$(pgrep -u $uid)" ] || { ok=2; log "$p ran during the copy, try $try"; rm -rf "${T:?}"; set +o pipefail; continue; }   # it may have changed its files
+        # Media can take an hour and its files are only added, so here the app may run: a message must not throw the whole copy away
+        [ $ok = 0 ] || { late=1; for part in obb media; do d=$(dirof $part); [ -d "$d" ] && [ ! -L "$d" ] || continue; ok=0; for m in 1 2 3; do rm -f "$T/$part.x67"; sed -i "/^part $part /d" $W/meta; ( pack "$d" || moving ) | seal $p $n $part "$T" && { ok=1; break; }; mount_ok && grep -q 'short read' $W/tarerr || break; log "$p changed a media file during the copy, try $m"; done; [ $ok = 1 ] || break; done; }
         [ $ok = 0 ] || { u=$(echo "$a" | head -n 1); ( cd "$R${u%/*}" && tar -c --numeric-owner $(ls | grep -E '^[A-Za-z0-9._-]+\.apk$') ) | seal $p $n apk "$T" || ok=0; }
         [ $ok = 0 ] || { seal $p $n meta "$T" < $W/meta || ok=0; }
         set +o pipefail
         if [ $ok = 1 ] && fsync "$T"/*.x67 && mv -T "$T" "${T%.part}" && sync; then
             res "ok	$p	$n"; ls -1 "$CARD/X6711/AppBackup/$p" | sort -r | while IFS= read -r d; do okdate "$d" && [ -f "$CARD/X6711/AppBackup/$p/$d/meta.x67" ] && echo "$d"; done | grep -vxF "$n" | tail -n +3 | while IFS= read -r d; do rm -rf "${CARD:?}/X6711/AppBackup/${p:?}/${d:?}"; done   # keeps this one and the two newest others, also when the clock of the phone was wrong
             return; fi
-        rm -rf "${T:?}"; mount_ok && [ -n "$(pgrep -u $uid)" ] || break   # the app was not in the way: a second try would fail as well
+        leaving; rm -rf "${T:?}"; [ -z "$late" ] && mount_ok && [ -n "$(pgrep -u $uid)" ] || break   # the app was not in the way: a second try would fail as well
     done
     mount_ok || { res "fail	$p	$GONE"; return; }
     res "fail	$p	$([ "$ok" = 2 ] && echo 'the app kept starting itself' || echo 'could not be copied')"
 }
 unpack() { # part folder : into a new root-only folder, nothing visible to the app yet
     [ ! -e "$2/.x6711new" ] && [ ! -L "$2/.x6711new" ] && mkdir "$2/.x6711new" || return 1
-    ( set -o pipefail; tool open $W/key "app|$P|$N|$1" "$B/$1.x67" 2>> $W/err | tar -x -o -C "$2/.x6711new" 2>> $W/err ); }
+    ( set -o pipefail; tool open $W/key "app|$P|$N|$1" "$B/$1.x67" 2>> $W/err | tar -x -v -o -C "$2/.x6711new" 2>> $W/err > $W/names ); }
 restore_one() { # package date
     P=$1 N=$2 B=$CARD/X6711/AppBackup/$1/$2; local d part uid gid lab v kb c; appdirs $P
     ( set -o pipefail; tool open $W/key "app|$P|$N|meta" "$B/meta.x67" 2>> $W/err | head -c 65536 > $W/meta ) && grep -qx "pkg=$P" $W/meta && grep -qx "date=$N" $W/meta || { res "fail	$P	the backup is damaged or the password is different"; return; }
@@ -125,15 +129,15 @@ restore_one() { # package date
     res "ok	$P	$N"
 }
 merge() { # adds files that are missing, never replaces one
-    local d; d=$(dirof $1); [ -d "$d" ] || { mkdir "$d" && chown "$(stat -c %u:%g "${d%/*}")" "$d" && chcon "$(stat -c %C "${d%/*}")" "$d" && chmod 2775 "$d"; } || return 1
-    rm -rf "${d:?}/.x6711new"; unpack $1 "$d" || { rm -rf "${d:?}/.x6711new"; return 1; }
+    local d bad x; d=$(dirof $1); [ -d "$d" ] || { mkdir "$d" && chown "$(stat -c %u:%g "${d%/*}")" "$d" && chcon "$(stat -c %C "${d%/*}")" "$d" && chmod 2775 "$d"; } || return 1
+    rm -rf "${d:?}/.x6711new"; unpack $1 "$d" || { bad=1; x=$(tail -n 1 $W/names 2>/dev/null); [ -n "$x" ] && [ -e "$d/.x6711new/$x" ] && { [ -d "$d/.x6711new/$x" ] || rm -f "$d/.x6711new/$x"; } || { rm -rf "${d:?}/.x6711new"; return 1; }; }   # a damaged end: the whole files before it still come back, the last one is cut off
     chown -hR "$(stat -c %u:%g "$d")" "$d/.x6711new"; chcon -hR "$(stat -c %C "$d")" "$d/.x6711new"
     ( cd "$d/.x6711new" && find . -type d -print0 | while IFS= read -r -d '' e; do [ -d "../$e" ] || { mkdir "../$e"; chown "$(stat -c %u:%g .)" "../$e"; chcon "$(stat -c %C .)" "../$e"; chmod 2775 "../$e"; }; done; find . -type f -print0 | while IFS= read -r -d '' e; do [ -e "../$e" ] || { chmod 664 "$e"; mv -n "$e" "../$e"; }; done )
-    rm -rf "${d:?}/.x6711new"; }
+    rm -rf "${d:?}/.x6711new"; [ -z "$bad" ]; }
 install_apk() {
-    local t=$R/data/local/tmp/x6711apk s f; rm -rf "${t:?}"; mkdir "$t" || return 1
+    local t=$R/data/local/tmp/x6711apk s f i=; rm -rf "${t:?}"; mkdir "$t" || return 1; ! grep -qx "play=1" $W/meta || [ -z "$(pm path --user 0 com.android.vending < /dev/null)" ] || i="-i com.android.vending"   # came from the Play Store: it goes on updating the app
     ( set -o pipefail; tool open $W/key "app|$P|$N|apk" "$B/apk.x67" 2>> $W/err | tar -x -o -C "$t" ) || { rm -rf "${t:?}"; return 1; }
-    s=$(pm install-create -r -f --user 0 < /dev/null | sed -n 's/.*\[\([0-9]*\)\].*/\1/p'); [ -n "$s" ] || { rm -rf "${t:?}"; return 1; }
+    s=$(pm install-create -r -f --user 0 $i < /dev/null | sed -n 's/.*\[\([0-9]*\)\].*/\1/p'); [ -n "$s" ] || { rm -rf "${t:?}"; return 1; }
     # through a pipe: SELinux does not let the system read a file of /data/local/tmp, only what we send
     for f in "$t"/*.apk; do cat "$f" | pm install-write -S "$(stat -c %s "$f")" "$s" "${f##*/}" - | grep -q Success || { pm install-abandon "$s" < /dev/null > /dev/null; rm -rf "${t:?}"; return 1; }; done
     pm install-commit "$s" < /dev/null | grep -q Success; f=$?; rm -rf "${t:?}"; return $f; }
@@ -154,6 +158,8 @@ each_old() { # undo = previous data back (the restored data becomes the kept one
 # ---------- 2. old photos, videos and recordings to the card ----------
 # Copies and proves the copy. It never deletes: the app removes the phone's file afterwards, and only for lines that say "ok".
 okmedia() { case "$1" in DCIM/?*|Movies/?*|Pictures/?*|Recordings/?*|Music/?*|Download/?*|Documents/?*) ;; *) return 1;; esac; case "/$1/" in *//*|*/.*) return 1;; esac; case "$1" in *[[:cntrl:]]*) return 1;; esac; }
+# Eject kills every process that has a file of the card open. So only a child ( ... ) opens one: this shell lives on and tells the app. It must not start the next file then, or the card could not be ejected
+leaving() { [ "$(sm list-volumes public < /dev/null | awk -v u="${CARD##*/}" '$3 == u {print $2; exit}')" != mounted ] && OUT=1; }
 move_one() {
     local f=$1 s=$MEDIA/$1 z m h t T b x i; okmedia "$f" && [ -f "$s" ] && [ ! -L "$s" ] && [ "$(realpath "$s")" = "$(realpath "$MEDIA")/$f" ] || { res "fail	$(printf %s "$f" | tr -d '[:cntrl:]')	not a photo, video or document"; return; }
     z=$(stat -c %s "$s") m=$(stat -c %Y "$s"); [ "$m" -lt "$(expr "$(date +%s)" - 120)" ] || { res "fail	$f	still in use"; return; }
@@ -161,7 +167,7 @@ move_one() {
     h=$(sha256sum < "$s" | cut -d' ' -f1); t="Moved from phone/$(printf %s "$f" | tr ':*?"<>|\\' '________')"; x=${t##*/}; case "$x" in *.*) x=.${x##*.}; b=${t%.*};; *) x= b=$t;; esac; i=1
     while [ -e "$CARD/$t" ] && [ "$(cold "$CARD/$t")" != "$h" ]; do t="$b ($i)$x"; i=$((i + 1)); done; T=$CARD/$t
     mount_ok || { res "fail	$f	$GONE"; return; }
-    if [ ! -e "$T" ]; then mkdir -p "${T%/*}" && cat "$s" > "$T.x6711part" && fsync "$T.x6711part" && [ "$(cold "$T.x6711part")" = "$h" ] && touch -m -r "$s" "$T.x6711part" && mv -n -T "$T.x6711part" "$T" && [ ! -e "$T.x6711part" ] || { rm -f "${T:?}.x6711part"; res "fail	$f	the card did not return the same data"; return; }; fi
+    if [ ! -e "$T" ]; then mkdir -p "${T%/*}" && ( cat "$s" > "$T.x6711part" ) && fsync "$T.x6711part" && [ "$(cold "$T.x6711part")" = "$h" ] && touch -m -r "$s" "$T.x6711part" && mv -n -T "$T.x6711part" "$T" && [ ! -e "$T.x6711part" ] || { rm -f "${T:?}.x6711part"; if leaving; then res "fail	$f	$GONE"; else res "fail	$f	the card did not return the same data"; fi; return; }; fi
     [ "$(stat -c %s "$s")" = "$z" ] && [ "$(stat -c %Y "$s")" = "$m" ] || { res "fail	$f	changed during the copy"; return; }
     printf '%s\t%s\t%s\t%s\t%s\n' "$h" "$z" "$m" "$f" "$t" >> "$CARD/Moved from phone/moved.tsv"; res "ok	$z	$m	$h	$f	$t"
 }
@@ -222,10 +228,11 @@ move_app() { # package card|phone . Android copies the app and its data, checks 
     a=$(pm path --user 0 $p < /dev/null | head -n 1); case "$to $a" in "card package:/mnt/expand/$u/"*|"phone package:/data/"*) res "ok	$p	$to"; return;; esac
     case "$o" in *"[-1]"*) o="not enough free space";; *"[-8]"*) o="this app manages the phone and cannot be moved";; *) o="Android did not move it, it is still where it was. Is there enough free space?";; esac; res "fail	$p	$o"; }
 
-mount_ok() { # sets FS. Only a mounted microSD card (block major 179): never a USB stick, never a left-over empty folder, which would fill the memory
-    [ -d "$CARD" ] && [ ! -L "$CARD" ] || return 1
+mount_ok() { # sets FS. OUT = the card is being ejected. Only a mounted microSD card (block major 179): never a USB stick, never a left-over empty folder, which would fill the memory
+    [ -z "$OUT" ] && [ -d "$CARD" ] && [ ! -L "$CARD" ] || return 1
     if [ -n "$X6711_ROOT" ]; then FS=${X6711_FS:-exfat}; else FS=$(awk -v c="$CARD" '$2 == c && $1 ~ /^\/dev\/block\/vold\/public:179,/ {print $3; exit}' /proc/mounts); fi; [ -n "$FS" ]; }
 no_links() { case "$FS" in vfat|exfat) return 0;; esac; [ -z "$(find "$CARD/X6711" "$CARD/Moved from phone" -type l 2>/dev/null | head -n 1)" ]; }   # a card made on a computer (ext4) could lead root out of the card
+unmerged() { local d; for d in $MEDIA/Android/obb/* $MEDIA/Android/media/*; do [ ! -d "$d/.x6711new" ] || [ -L "$d" ] || rm -rf "${d:?}/.x6711new"; done; }   # media unpacked by a restore that was cut off: the card still has all of it
 litter() { rm -rf "${CARD:?}"/X6711/AppBackup/*/*.part "$R/data/local/tmp/x6711apk"; rm -f "${CARD:?}/X6711/speedtest.tmp"; [ ! -d "$CARD/Moved from phone" ] || find "$CARD/Moved from phone" -type f -name '*.x6711part' -exec rm -f {} +; }   # left over from a stopped job
 job() {
     rm -rf "${W:?}"; mkdir -p $W || exit 1
@@ -233,6 +240,7 @@ job() {
     ID=$(val id); case "$ID" in ''|*[!0-9]*) rm -rf "${W:?}"; exit 1;; esac; OP=$(val op); c=$(val card); : > $W/result
     [ ! -f $OPEN ] || [ -n "$X6711_ROOT" ] || [ ! -d $MEDIA/Android ] || { stop x6711-cardfix; sleep 1; }   # only one of us may finish an interrupted restore
     repair || case "$OP" in backup|restore|undo|keep|apps) res "fail	-	an earlier restore could not be finished"; finish_job; exit 0;; esac   # the other jobs have nothing to do with apps
+    unmerged
     case "$c" in ''|*[!A-Za-z0-9-]*) res "fail	card	No SD card found"; finish_job; exit 0;; esac; CARD=$CARDS/$c; UNDO=$R/data/local/x6711probe-$c.undo   # one list per card, so a second card never pushes the first one aside
     case "$OP" in apps|undo|keep) ;; *) mount_ok || { res "fail	card	No SD card found"; finish_job; exit 0; }   # those three need no card, or one that is used for apps only
         no_links || { res "fail	card	this card holds links that lead somewhere else, so it is not used"; finish_job; exit 0; }; litter;; esac
@@ -258,6 +266,6 @@ job() {
 }
 case "$1" in
     job) job;;
-    stop) case "$(val op)" in backup|restore|move|check|speed|undo) stop x6711-cardjob; i=0; while [ "$(getprop init.svc.x6711-cardjob)" = running ] && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done; c=$(val card); rm -rf "${W:?}"; repair; case "$c" in ''|*[!A-Za-z0-9-]*) ;; *) CARD=$CARDS/$c; ! mount_ok || ! no_links || litter;; esac;; esac; rm -f "${CTL:?}/cardstop";;   # never in the middle of a card test, of preparing a card or of moving an app
+    stop) case "$(val op)" in backup|restore|move|check|speed|undo) stop x6711-cardjob; i=0; while [ "$(getprop init.svc.x6711-cardjob)" = running ] && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done; c=$(val card); rm -rf "${W:?}"; repair; unmerged; case "$c" in ''|*[!A-Za-z0-9-]*) ;; *) CARD=$CARDS/$c; ! mount_ok || ! no_links || litter;; esac;; esac; rm -f "${CTL:?}/cardstop";;   # never in the middle of a card test, of preparing a card or of moving an app
     fix) rm -f "${CTL:?}/cardkey" "${CTL:?}/cardkey.tmp"; [ -f $OPEN ] || exit 0; while [ ! -d $MEDIA/Android ]; do sleep ${X6711_WAIT:-2}; done; repair;;   # after a power loss during a restore; the data is readable only after the first unlock
 esac

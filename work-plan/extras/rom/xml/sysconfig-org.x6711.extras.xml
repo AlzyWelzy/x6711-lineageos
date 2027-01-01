@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+    <!-- no "Disable" in Settings: without this app the locked apps open without the PIN -->
+    <prevent-disable package="org.x6711.extras"/>
     <hidden-api-whitelisted-app package="org.x6711.extras"/>
     <initial-package-state package="org.x6711.extras" stopped="false"/>
     <install-in-user-type package="org.x6711.extras">

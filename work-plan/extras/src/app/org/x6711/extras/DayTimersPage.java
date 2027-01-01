@@ -19,7 +19,7 @@ public class DayTimersPage extends Activity {
     }
     private List<Row> load() {
         // the Phone app and the alarm clock must always open
-        Set<String> skip = new HashSet<>(Arrays.asList(getPackageName(), "com.android.dialer", "com.google.android.dialer", "com.android.emergency", "com.android.deskclock", "com.google.android.deskclock")); String d = getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage(); if (d != null) skip.add(d);
+        Set<String> skip = new HashSet<>(Arrays.asList(getPackageName(), "com.android.dialer", "com.google.android.dialer", "com.android.emergency", "com.google.android.apps.safetyhub", "com.android.deskclock", "com.google.android.deskclock")); String d = getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage(); if (d != null) skip.add(d);
         PackageManager pm = getPackageManager(); Map<String, Long> use = DayTimers.read(App.of(this)); List<Row> n = new ArrayList<>(); long sum = 0;
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) if (ri.activityInfo.applicationInfo.uid % 100000 >= android.os.Process.FIRST_APPLICATION_UID && skip.add(ri.activityInfo.packageName)) {   // parts of the system itself are never reported as "in front"
             Row r = new Row(); r.pkg = ri.activityInfo.packageName; r.label = ri.activityInfo.applicationInfo.loadLabel(pm); r.used = use.getOrDefault(r.pkg, 0L); sum += r.used; r.item = Ui.row(r.label, null, () -> choose(r)); r.item.loader = () -> ri.loadIcon(pm); n.add(r); }

@@ -29,11 +29,23 @@ final class CardMover {
         Map<String, Line> m = new LinkedHashMap<>(); try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(card, "Moved from phone/moved.tsv")), StandardCharsets.UTF_8))) { String s; while ((s = r.readLine()) != null) { String[] p = s.split("\t", -1); Line l = p.length == 5 ? line(p[0], p[1], p[2], p[3], p[4]) : null; if (l != null) { m.remove(l.target); m.put(l.target, l); } } } catch (IOException e) { /* no list */ }
         List<Line> o = new ArrayList<>(); for (Line l : m.values()) if (new File(card, l.target).length() == l.size && !new File(phone, l.rel).exists()) o.add(l); return o;
     }
+    // ---- unfinished copies. They are hidden, as big as a video, and from the locked folder readable for everyone who has the phone. Each is noted first, so that one left behind by a restart or an empty battery is removed later.
+    static File notes;   // a folder of the app, one small file for each copy: its path. null = not noted (only in the offline tests)
+    private static final Set<String> WRITING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** kind: unlock, back or upload */
+    static File part(String kind, File dir) throws IOException {
+        File t = File.createTempFile("." + kind, ".part", dir); WRITING.add(t.getName()); if (notes == null) return t; notes.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(notes, t.getName()))) { o.write(t.getPath().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } catch (IOException e) { end(t, false); throw e; } return t; }
+    /** ok: it has its real name now. Otherwise it is removed; when that fails (card taken out) the note stays. */
+    static void end(File t, boolean ok) { boolean gone = ok || t.delete(); WRITING.remove(t.getName()); if (gone && notes != null) new File(notes, t.getName()).delete(); }
+    static void litter() {
+        File[] a = notes == null ? null : notes.listFiles(); if (a != null) for (File n : a) try { if (WRITING.contains(n.getName())) continue; File t = new File(new String(java.nio.file.Files.readAllBytes(n.toPath()), StandardCharsets.UTF_8));
+            if (!n.getName().matches("\\.(unlock|back|upload)-?\\d+\\.part") || !t.getName().equals(n.getName())) n.delete(); else if (t.getParentFile().isDirectory() && (t.delete() || !t.exists())) n.delete(); } catch (IOException e) { /* next time */ } }   // no folder: the card is not in the phone now
     /** Copies one file back and proves it. The card keeps its copy. */
     static File bringBack(File phone, File card, Line l) throws IOException, GeneralSecurityException {
         File p = new File(phone, l.rel), d = p.getParentFile(); if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cannot write"); if (d.getUsableSpace() < l.size + CardShare.KEEPFREE) throw new IOException("not enough space on the phone");
-        File t = File.createTempFile(".back", ".part", d); boolean ok = false;
+        File t = part("back", d); boolean ok = false;
         try { MessageDigest md = MessageDigest.getInstance("SHA-256"); try (InputStream i = new FileInputStream(new File(card, l.target)); FileOutputStream o = new FileOutputStream(t)) { byte[] b = new byte[1 << 20]; int n; while ((n = i.read(b)) > 0) { md.update(b, 0, n); o.write(b, 0, n); } o.getFD().sync(); }
-            if (!CardBox.hex(md.digest()).equals(l.sha)) throw new IOException("the file on the card has changed"); t.setLastModified(l.time * 1000); File g = CardShare.free(p); ok = t.renameTo(g); if (!ok) throw new IOException("cannot write"); return g; } finally { if (!ok) t.delete(); }
+            if (!CardBox.hex(md.digest()).equals(l.sha)) throw new IOException("the file on the card has changed"); t.setLastModified(l.time * 1000); File g = CardShare.free(p); ok = t.renameTo(g); if (!ok) throw new IOException("cannot write"); return g; } finally { end(t, ok); }
     }
 }

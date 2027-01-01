@@ -11,7 +11,7 @@ import java.util.*;
 /** Shows a locked file to a viewer app without ever writing an unlocked copy: the data is decrypted while the viewer reads it. Only files opened in this session, only read. */
 public class CardFile extends ContentProvider {
     static final String AUTH = "org.x6711.extras.locked"; private static final Map<String, Object[]> OPEN = new HashMap<>(); private static HandlerThread t;
-    static synchronized Uri share(CardVault.Item i, CardBox.Key k) { String id = i.file.getName().replace(".x67", ""); OPEN.put(id, new Object[]{i, k}); return new Uri.Builder().scheme("content").authority(AUTH).appendPath(id).build(); }
+    static synchronized Uri share(CardVault.Item i, CardBox.Key k) { String id = i.file.getName().replace(".x67", ""); OPEN.put(id, new Object[]{i, i.key}); return new Uri.Builder().scheme("content").authority(AUTH).appendPath(id).build(); }
     static synchronized void lock() { OPEN.clear(); }
     private static synchronized Object[] get(Uri u) { return OPEN.get(u.getLastPathSegment()); }
     @Override public boolean onCreate() { return true; }

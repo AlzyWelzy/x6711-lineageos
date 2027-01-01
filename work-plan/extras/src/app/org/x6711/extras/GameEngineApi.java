@@ -49,7 +49,7 @@ public interface GameEngineApi {
     final class Status {
         public boolean enabled; public String game; public boolean front; public String level = "";
         public int fps = -1, hz = -1, batteryPercent = -1, watts10 = -1, pingMs = -1, lossPercent = -1; public float batteryTemp = -1, skinTemp = -1; public int throttle = 0;
-        public boolean plugged, directPower; public long startedAt = 0, playedMs = 0;
+        public boolean plugged, directPower; /** the running test "best setting", "" = none */ public String test = ""; public long startedAt = 0, playedMs = 0;
     }
     final class Session {
         public String pkg = "", level = ""; public long start, playedMs; public int avgFps = -1, lowFps = -1, avgPing = -1, batteryUsed = -1, chargedMs = 0, drops = 0; public float startTemp = -1, maxTemp = -1; public boolean plugged;

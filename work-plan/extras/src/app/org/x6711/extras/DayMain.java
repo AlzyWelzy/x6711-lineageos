@@ -7,14 +7,14 @@ import java.util.*;
 /** Everyday features: starts them, passes on changed settings and answers Settings. A feature that is off has no listener, no alarm and no thread. */
 final class DayMain {
     static final String NIGHT = "day.midnight"; static DayMain it;
-    final App app; final Features f; final AlarmManager alarms; final DayLock lock; final DayData data; final DayCalls calls; final DayFull full; final DaySleep sleep; final DayTimers timers; private boolean clock;
+    final App app; final Features f; final AlarmManager alarms; final DayLock lock; final DayData data; final DayCalls calls; final DayFull full; final DaySleep sleep; final DayTimers timers; final DayHot hot; private boolean clock;
     private final BroadcastReceiver rx = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { newDay(); } };
-    private DayMain(App a) { app = a; f = a.features; alarms = a.getSystemService(AlarmManager.class); lock = new DayLock(this); data = new DayData(this); calls = new DayCalls(this); full = new DayFull(this); sleep = new DaySleep(this); timers = new DayTimers(this); }
+    private DayMain(App a) { app = a; f = a.features; alarms = a.getSystemService(AlarmManager.class); lock = new DayLock(this); data = new DayData(this); calls = new DayCalls(this); full = new DayFull(this); sleep = new DaySleep(this); timers = new DayTimers(this); hot = new DayHot(this); }
 
     /** Nothing in here may stop the app: it is started again at once by the system, so a crash would never end. */
     static void start(App a) {
         DayMain d; try { d = new DayMain(a); } catch (RuntimeException | LinkageError e) { android.util.Log.e(Features.TAG, "everyday", e); return; } it = d;
-        Features.safe("lock bars", d.lock::update); Features.safe("full", d.full::update); Features.safe("sleep", d.sleep::start); d.afterBoot();
+        Features.safe("lock bars", d.lock::update); Features.safe("full", d.full::update); Features.safe("sleep", d.sleep::start); Features.safe("hotspot", d.hot::update); d.afterBoot();
     }
     /** The counters of the system and the SIM card are ready only after the start and the first unlock; until then BOOT_COMPLETED is still to come. */
     void afterBoot() { if (f.unlockedOnce()) newDay(); }
@@ -38,7 +38,7 @@ final class DayMain {
             String no = key.startsWith("day_lock") && !c.getSystemService(KeyguardManager.class).isDeviceSecure() ? "Set a screen lock with a PIN or pattern first" : key.equals("day_data_stop") && it.data.limit() == 0 ? "Choose a daily limit first" : null;
             if (no != null) { Bundle r = one("set_checked_error", true); r.putString("set_checked_error_message", no); return r; } }
         if (!method.equals("getDynamicSummary")) return null;
-        String s = null; try { s = key.equals("day_data") ? it.data.summary() : key.equals("day_sleep") ? it.sleep.summary() : key.equals("day_full") ? it.full.summary() : key.equals("day_timers") ? it.timers.summary() : null; } catch (RuntimeException e) { android.util.Log.w(Features.TAG, key, e); }
+        String s = null; try { s = key.equals("day_data") ? it.data.summary() : key.equals("day_sleep") ? it.sleep.summary() : key.equals("day_full") ? it.full.summary() : key.equals("day_timers") ? it.timers.summary() : key.equals("day_hot") ? it.hot.summary() : null; } catch (RuntimeException e) { android.util.Log.w(Features.TAG, key, e); }
         return s == null ? null : one(Entries.S + "summary", s);
     }
     /** true = one of ours; the root helper has nothing to do with it. */
@@ -49,6 +49,7 @@ final class DayMain {
         if (k.startsWith("day_lock")) Features.safe(k, d.lock::update);
         else if (k.equals("day_data")) Features.safe(k, d.data::chosen);
         else if (k.equals("day_data_stop")) Features.safe(k, d.data::stopSwitch);
+        else if (k.equals("day_hot")) Features.safe(k, d.hot::update);
         else if (k.equals("day_full")) Features.safe(k, d.full::update);
         else if (k.equals("day_sleep")) Features.safe(k, d.sleep::update);
         else if (k.equals("day_missed")) Features.safe(k, d.calls::missedOff);
@@ -76,12 +77,13 @@ final class DayMain {
         }
     }
     private void newDay() { Features.safe("data", data::update); if (f.unlockedOnce()) Features.safe("timers", timers::update); nights(); }
-    /** One alarm at midnight, only while something counts per day. It wakes the phone only if mobile data has to come back. */
+    /** One alarm at midnight, only while something counts per day. It wakes the phone only if mobile data has to come back, or if the count of the evening must be noted at that moment (see DayData). */
     void nights() { Features.safe("nights", this::night); }
     private void night() {
-        boolean w = data.limit() > 0 || data.isOff() || timers.any(); PendingIntent p = pi(NIGHT, 0); alarms.cancel(p);
-        if (w != clock) { clock = w; if (w) { IntentFilter i = new IntentFilter(Intent.ACTION_TIME_CHANGED); i.addAction(Intent.ACTION_TIMEZONE_CHANGED); i.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED); app.registerReceiver(rx, i, Context.RECEIVER_EXPORTED); } else app.unregisterReceiver(rx); }   // only the system can send these; the last one comes when a SIM card is ready
+        boolean w = data.limit() > 0 || data.waits() || timers.any(); PendingIntent p = pi(NIGHT, 0); alarms.cancel(p);
+        if (w != clock) { clock = w; if (w) { IntentFilter i = new IntentFilter(Intent.ACTION_TIME_CHANGED); i.addAction(Intent.ACTION_TIMEZONE_CHANGED); i.addAction(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED); i.addAction("android.intent.action.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED"); app.registerReceiver(rx, i, Context.RECEIVER_EXPORTED); } else app.unregisterReceiver(rx); }   // only the system can send these; the last two come when a SIM card is ready and when another one is used for data
         if (!w) return; long t = DayLogic.midnight(System.currentTimeMillis(), TimeZone.getDefault(), 1) + 2000;
+        if (data.exact()) try { alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p); return; } catch (SecurityException e) { /* the normal alarm below */ }
         if (data.isOff()) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p); else alarms.setWindow(AlarmManager.RTC, t, DayLogic.MIN * 10, p);
     }
 }

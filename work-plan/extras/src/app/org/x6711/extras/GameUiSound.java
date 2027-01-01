@@ -10,6 +10,7 @@ final class GameUiSound {
             if ((Integer) H.call(a, "getPlayerState") != 2) continue;   // 2 = started
             String[] p = c.getPackageManager().getPackagesForUid((Integer) H.call(a, "getClientUid")); if (p == null) continue;
             for (String n : p) if (c.getPackageManager().getLaunchIntentForPackage(n) != null) { if (!r.contains(n) && r.size() < 3) r.add(n); break; }
-        } catch (IllegalStateException e) { android.util.Log.w(GameUi.TAG, "player", e); }
+        } catch (IllegalStateException | SecurityException e) {   // the second: an app in the private space or a work profile
+            android.util.Log.w(GameUi.TAG, "player", e); }
         return r; }
 }

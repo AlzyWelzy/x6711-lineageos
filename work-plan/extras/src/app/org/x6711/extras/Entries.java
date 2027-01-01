@@ -15,11 +15,11 @@ public class Entries extends ContentProvider {
         add("sound", null, -145, "x6711_rec", "Call recording", null, false);
         add("sound", "x6711_rec", -144, "simrec", "Record SIM calls automatically", "Works with every phone app. Saved in Recordings/Call recordings; you see a notification while it records. The phone does not tell the other person: you are responsible for that where the law requires it. Emergency calls are never recorded.", true, "call recorder", "record call");
         add("sound", "x6711_rec", -143, "voip", "Record WhatsApp calls automatically", "Both voices are saved in Recordings/Call recordings. You see a notification while it records.", true, "call recorder", "whatsapp", "record call");
-        add("battery", "charging_category", 51, "bypass", "Direct power", "While plugged in, run from the charger and let the battery rest. Less heat when gaming.", true, "bypass charging", "gaming", "charger");
+        add("battery", "charging_category", 51, "bypass", "Direct power", "While plugged in, run from the charger and let the battery rest. Less heat when gaming. From 20% battery; below that it charges as usual.", true, "bypass charging", "gaming", "charger");
         add("display", "category_other", 12, "dt2w", "Double tap to wake", "Tap the dark screen twice to turn it on", true, "tap to wake", "screen on");
         add("storage", null, 150, "x6711_sd", "SD card", null, false);
         add("storage", "x6711_sd", 151, "cardcopy", "Copy new files to the SD card", "Photos, videos, recordings, music and documents, while charging. Nothing is ever deleted.", true, "backup", "photos", "sd card");
-        add("storage", "x6711_sd", 152, "cardrec", "Keep call recordings on the SD card", "Each new recording moves to the card a few minutes after the call. There it is not locked: anyone who has the card can listen to it. Without a card it stays on the phone.", true, "record call", "whatsapp", "call recorder");
+        add("storage", "x6711_sd", 152, "cardrec", "Keep call recordings on the SD card", "Each new recording moves to the card a few minutes after the call. There it is not locked: anyone who has the card can listen to it. Without a card it stays on the phone. Favourites always stay on the phone.", true, "record call", "whatsapp", "call recorder");
         add("storage", "x6711_sd", 154, "spacewatch", "Tell me when the phone is nearly full", "Then you can choose old photos and videos to move to the card. One reminder, not every day.", true, "free up space", "storage full", "reminder");
     }
     static { Rows.fill(); DayMain.rows(); }

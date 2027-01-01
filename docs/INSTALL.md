@@ -51,7 +51,7 @@ After this the phone shows an "orange state" message at every start. That is nor
 
 Android can start a second system from a file ("DSU"). Your stock system and its data stay as they are.
 
-You need about 21 GB of free space on the phone. The phone must be running the stock system, unlocked and with the screen on.
+You need about 21 GB of free space on the phone and at least 30 % battery. The phone must be running the stock system, unlocked and with the screen on.
 
 ```sh
 scripts/install-dsu.sh images/rom-los24-final x6711-final.img.gz
@@ -76,6 +76,8 @@ The commands need USB debugging switched on in the system that is running. In a 
 | Start the new system again from stock | `adb shell gsi_tool enable`, then restart |
 | Delete the new system and its data | In stock: `adb shell gsi_tool wipe` |
 
+> **SD card joined with the phone storage?** The card is locked with a key that only the new system has. Before you delete, reinstall or update the temporary system, move the data off the card and format it as portable storage in the new system. Otherwise nobody can read the card again.
+
 If the new system does not start: hold the power button for about 15 seconds. The phone tries the temporary system only a few times, then stock comes back.
 
 ## B. Permanent system
@@ -83,6 +85,8 @@ If the new system does not start: hold the power button for about 15 seconds. Th
 > **Not tested on a real phone yet.** `scripts/permanent.sh` was tested against a simulated phone and a copy of this phone's partition table. Use it only if you have the complete stock firmware of your exact build.
 
 Put these files of **your own** stock firmware into the folder `restore/`, with a `SHA256SUMS` file: `vbmeta_b`, `system_b`, `system_ext_b`, `product_b`, `vendor_b`, `boot_b`, `vendor_boot_b`, `dtbo_b`, `vbmeta_system_b`, `vbmeta_vendor_b` (each `.img`). The script supports slot b only and stops on slot a.
+
+Before it erases anything, the script checks that these files are whole and, while Android runs, that they are the build of exactly this phone. So start it with Android running, not from fastboot. It needs `avbtool` for this.
 
 1. Use the temporary system (A) for some days first. Calls in both directions must work.
 2. Try the keys to fastboot once (next section), so that you know them before you need them.
@@ -113,10 +117,10 @@ If the system does not start, wait 10 minutes, go to fastboot with these keys, a
 
 ## Update to a newer build
 
-- **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files or apps there; save them, then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
-- **Permanent system:** `bash scripts/permanent.sh update`. Your data stays. Do not do this when the new build has an older Android version or security date. As with the rest of B, this is not tested yet.
+- **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files, apps or accounts there. It does **not** look at messages, contacts and the call list: save those too. Then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
+- **Permanent system:** `bash scripts/permanent.sh update`. Make the new build first: get the new source (`git pull`), keep the folder `keys/`, delete `images/rom-los24-final`, and run `scripts/make.sh final` again. The script names the build before it asks. If you kept an older build in a numbered folder (`images/rom-los24-final1`), it stops and asks you to choose one with `X6711_IMAGE=`. Your data stays. Do not do this when the new build has an older Android version or security date. As with the rest of B, this is not tested yet.
 
-There are no automatic updates. Do not use the update page in *Treble settings*: it would install a different image, without the changes for this phone.
+There are no automatic updates.
 
 ## Back to stock
 
@@ -127,7 +131,7 @@ There are no automatic updates. Do not use the update page in *Treble settings*:
 
 | Problem | What to do |
 |---|---|
-| Calls end at once or have no sound right after the first setup | Restart once more |
+| Calls end at once or have no sound right after the first setup, or after a factory reset | Restart once more. The phone also shows a notification with a *Restart* button |
 | The setup shows "Something went wrong" at the Google sign-in | Go back one page and try again |
 | The script says "phone holds things to save first" | Save the listed files, then use `FORCE=1` |
 | "STOP: a temporary system with its own data is on the phone" | Start that system and save your files, or use `FORCE=1` to erase it |

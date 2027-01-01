@@ -27,7 +27,7 @@ final class GamePlan {
         boolean max = level.equals("max"); int hz = hz(g, n.heat); if (hz > 0 && hz(g, 0) == 0 && n.own >= 30 && n.own < hz) hz = Math.round(n.own);   // cooling must never make the screen faster than the owner's own choice
         // hot: only an upper limit, so that the screen may go slower by itself; otherwise the chosen speed is held
         if (hz > 0) w.put("rate", (hz == 60 || n.heat > 0 ? "0.0|" : hz + ".0|") + hz + ".0");
-        if (hz > 60 || max) w.put("over60", "true");
+        if (hz > 60 && hz(g, 0) > 60 || max) w.put("over60", "true");   // only for the owner's own choice: the first step down has 90 as its limit, and that must not lift Android's 60 for games
         if (is(g, "bright")) w.put("bright", "0");
         if (is(g, "wifi")) w.put("wifi", String.valueOf(n.uid));
         String calls = g.get("calls"); if (is(g, "quiet") || !calls.equals("all")) w.put("zen", calls);
@@ -40,7 +40,6 @@ final class GamePlan {
         if (r.length() > 0) r.append("gbeat=").append(n.beat).append('\n');
         if (is(g, "edge") && (n.rotation == 1 || n.rotation == 3)) r.append("gedge=").append(n.rotation).append('\n');
         if (is(g, "quietnet")) r.append("gnet=").append(n.uid).append(n.chatUids.isEmpty() ? "" : "," + n.chatUids).append('\n');
-        if (is(g, "music")) r.append("gmusic=").append(n.uid).append('\n');
         if (r.length() > 0) w.put("root", r.toString());
         return w;
     }

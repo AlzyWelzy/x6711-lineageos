@@ -16,25 +16,25 @@ public class AppPick extends Activity {
         ui = new Ui(this, title);
         if (!lock()) { list(); return; }
         if (!getSystemService(KeyguardManager.class).isDeviceSecure()) { LockActivity.needScreenLock(this); finish(); return; }
-        if (AppWatch.locked(p).isEmpty()) list(); else LockActivity.prompt(this, title, this::list, c -> finish());   // otherwise anyone could simply switch the lock off here
+        if (AppWatch.locked(p).isEmpty()) list(); else LockActivity.prompt(this, title, this::list, c -> { if (!isDestroyed()) finish(); });   // otherwise anyone could simply switch the lock off here
     }
     private boolean lock() { return mode.equals("lock"); }
-    @Override protected void onStop() { super.onStop(); if (mode != null && lock() && open && !isFinishing()) finish(); }
+    @Override protected void onStop() { super.onStop(); if (mode != null && lock() && open && !isFinishing() && !isChangingConfigurations()) finish(); }
     private void list() {
         open = true; ui.list("Search apps", s -> { typed = s; draw(); }); draw();
         new Thread(() -> Features.safe("apps", () -> { List<Row> n = load(); runOnUiThread(() -> { loaded = true; all.clear(); all.addAll(n); draw(); }); })).start();
     }
     private void draw() {
         List<Ui.Item> l = new ArrayList<>();
-        if (typed.isEmpty() && loaded) l.add(Ui.note(lock() ? "These apps open only with your fingerprint or PIN. Calls can always be answered. The app may be visible for a moment before the lock appears. Settings and the second copy of a cloned app cannot be locked."
-            : mode.equals("volume") ? "Part of the media volume. Calls, ringing and alarms stay as they are." : "Works only while the app is on the screen. 120 Hz is smoothest, 60 Hz saves battery. Direct power needs the charger."));
+        if (typed.isEmpty() && loaded) l.add(Ui.note(lock() ? "These apps open only with your fingerprint or PIN. Calls in them can always be answered; a normal phone call does not open them. The app may be visible for a moment before the lock appears. Its last screen can still be seen in recent apps, and its messages in notifications: switch those off in the app's notification settings. Settings and the second copy of a cloned app cannot be locked."
+            : mode.equals("volume") ? "Part of the media volume. Calls, ringing and alarms stay as they are." : "Works only while the app is on the screen. 120 Hz is smoothest, 60 Hz saves battery. Direct power needs the charger and 20% battery."));
         for (Row r : all) if (r.label.toString().toLowerCase().contains(typed)) { if (lock()) r.item.on = AppWatch.locked(p).contains(r.pkg); else r.item.summary = state(r.pkg); l.add(r.item); }
         ui.show(l, loaded ? "No app found" : "");
     }
     private List<Row> load() {
         Set<String> skip = new HashSet<>(Collections.singleton(getPackageName())); PackageManager pm = getPackageManager();
         // the Phone app must open without a lock: emergency calls and answering
-        if (lock()) { String d = getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage(); if (d != null) skip.add(d); skip.addAll(Arrays.asList("com.android.dialer", "com.google.android.dialer", "com.android.emergency")); }
+        if (lock()) { String d = getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage(); if (d != null) skip.add(d); skip.addAll(Arrays.asList("com.android.dialer", "com.google.android.dialer", "com.android.emergency", "com.google.android.apps.safetyhub")); }
         List<Row> n = new ArrayList<>();
         // parts of the system itself (Settings, SIM menu) share one number with processes that always run: the phone never reports them as "in front", so a lock would do nothing
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) if (ri.activityInfo.applicationInfo.uid % 100000 >= android.os.Process.FIRST_APPLICATION_UID && skip.add(ri.activityInfo.packageName)) {

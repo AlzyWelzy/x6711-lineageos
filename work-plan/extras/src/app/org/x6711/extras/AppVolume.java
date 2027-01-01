@@ -1,4 +1,5 @@
 package org.x6711.extras;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.*;
 import android.util.Log;
@@ -28,6 +29,20 @@ final class AppVolume {
         if (on) apply(am.getActivePlaybackConfigurations());
         if (byUid.isEmpty() && on) { am.unregisterAudioPlaybackCallback(cb); am.removeOnModeChangedListener(mode); f.h.removeCallbacks(afterCall); on = false; done.clear(); }
     }
+    private static final String OLD = "saved_vol_";   // before|now, 100 = not changed. Written together with the new value, so a crash cannot leave it changed.
+    /** The game panel makes another app quieter for the time of the game. */
+    static void lend(SharedPreferences p, String pkg, int v) {
+        String o = p.getString(OLD + pkg, null); int was = o == null ? p.getInt("vol_" + pkg, 100) : Integer.parseInt(o.substring(0, o.indexOf('|')));
+        put(p.edit().putString(OLD + pkg, was + "|" + v), pkg, v).apply(); }
+    /** After the game and at the start of the app. A value that the owner chose somewhere else in the meantime stays. */
+    static void giveBack(SharedPreferences p) {
+        SharedPreferences.Editor e = null;
+        for (Map.Entry<String, ?> x : p.getAll().entrySet()) if (x.getKey().startsWith(OLD)) {
+            if (e == null) e = p.edit(); e.remove(x.getKey()); String k = x.getKey().substring(OLD.length()); String[] v = String.valueOf(x.getValue()).split("\\|", 2);
+            try { if (v.length == 2 && p.getInt("vol_" + k, 100) == Math.min(100, Integer.parseInt(v[1]))) put(e, k, Integer.parseInt(v[0])); } catch (NumberFormatException | ClassCastException n) { /* damaged: the present value stays */ } }
+        if (e != null) e.commit(); }
+    private static SharedPreferences.Editor put(SharedPreferences.Editor e, String pkg, int v) { return v >= 100 ? e.remove("vol_" + pkg) : e.putInt("vol_" + pkg, v); }
+
     private void apply(List<AudioPlaybackConfiguration> l) {
         Set<Integer> alive = new HashSet<>();
         for (AudioPlaybackConfiguration a : l) {

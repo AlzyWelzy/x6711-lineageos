@@ -9,7 +9,7 @@ public class BatteryActivity extends Activity {
     private Ui ui; private final Handler h = new Handler(Looper.getMainLooper()); private final Runnable tick = this::draw; private Intent last;
     private final BroadcastReceiver rx = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { last = i; } };
     @Override protected void onCreate(Bundle b) { super.onCreate(b); ui = new Ui(this, "Battery health"); ui.list(null, null); }
-    @Override protected void onStart() { super.onStart(); last = registerReceiver(rx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); App.of(this).features.askRoot("battinfo"); draw(); }
+    @Override protected void onStart() { super.onStart(); last = registerReceiver(rx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); App.of(this).features.askRoot("battinfo"); Diary.ask(App.of(this)); draw(); }
     @Override protected void onStop() { h.removeCallbacks(tick); unregisterReceiver(rx); super.onStop(); }
     private static int num(Map<String, String> m, String k) { try { return Integer.parseInt(m.getOrDefault(k, "").trim()); } catch (NumberFormatException e) { return -1; } }
     private static String f(String s, Object... a) { return String.format(Locale.getDefault(), s, a); }
@@ -19,6 +19,7 @@ public class BatteryActivity extends Activity {
         try (BufferedReader r = new BufferedReader(new FileReader(new File(c.getFilesDir(), "ctl/batt")))) { String l; while ((l = r.readLine()) != null) { int i = l.indexOf('='); if (i > 0) m.put(l.substring(0, i), l.substring(i + 1)); } } catch (IOException e) { /* comes within a second */ }
         return m;
     }
+    static int health(Context c) { return num(chip(c), "health"); }
     private void draw() {
         Map<String, String> m = chip(this); int health = num(m, "health"), cycles = num(m, "cycles"); List<Ui.Item> l = new ArrayList<>();
         l.add(Ui.header("Condition"));
@@ -31,6 +32,7 @@ public class BatteryActivity extends Activity {
             if (Math.abs(ma) < 100000) l.add(Ui.row(ma >= 0 ? "Going into the battery" : "Coming out of the battery", f("%d mA at %.2f V", Math.abs(ma), last.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1000.0), null));
             if (plugged) l.add(Ui.row("Charging", Battery.line(this, last), null));
         }
+        l.addAll(Diary.rows(App.of(this)));
         l.add(Ui.note("Health and the number of full charges come from the phone maker's own battery program.")); ui.show(l, ""); h.removeCallbacks(tick); h.postDelayed(tick, 2000);
     }
 }

@@ -21,7 +21,7 @@ final class CardBox {
 
     /** The unlocked card password: the slot stored in every file and the master key inside it. */
     static final class Key {
-        final byte[] slot, master;
+        final byte[] slot, master; final java.util.List<Key> also = new java.util.ArrayList<>();   // keys of files that came from another card with the same password (see CardVault.also)
         Key(byte[] s, byte[] m) { slot = s; master = m; }
         String hex() { return CardBox.hex(slot) + CardBox.hex(master); }
         static Key parse(String h) throws IOException { byte[] b = unhex(h.trim()); if (b.length != SLOT + 32) throw new IOException("bad key"); return new Key(Arrays.copyOf(b, SLOT), Arrays.copyOfRange(b, SLOT, SLOT + 32)); }

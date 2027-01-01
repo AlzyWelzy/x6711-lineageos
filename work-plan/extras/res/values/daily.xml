@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c_anim">Animation speed</string><string name="anim_h">How fast windows open and pages change. This only looks quicker: the phone does not compute faster.</string>
+    <string-array name="anim_n"><item>Normal</item><item>Faster</item><item>Fastest</item></string-array><string-array name="anim_v"><item>1</item><item>0.75</item><item>0.5</item></string-array>
+    <string name="c_shot">Clean up old screenshots</string><string name="shot_h">They go to the recycle bin and stay there for 30 days. Edited ones, pictures from games and everything on the SD card stay. A favourite in Google Photos is not safe, because Photos does not tell the phone about it: move what you want to keep to another folder. You are asked before the first time.</string>
+    <string-array name="shot_n"><item>Off (keep all)</item><item>Older than 7 days</item><item>Older than 30 days</item><item>Older than 90 days</item></string-array><string-array name="shot_v"><item>0</item><item>7</item><item>30</item><item>90</item></string-array>
+</resources>

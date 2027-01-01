@@ -9,7 +9,10 @@ import android.widget.TextView;
 public class Choice extends Activity {
     static int[] arrays(String k) {
         switch (k == null ? "" : k) {
+            case Anim.KEY: return new int[]{R.array.anim_n, R.array.anim_v, R.string.anim_h};
+            case Shots.KEY: return new int[]{R.array.shot_n, R.array.shot_v, R.string.shot_h};
             case "day_data": return new int[]{R.array.day_data_n, R.array.day_data_v, R.string.day_data_h};
+            case "day_hot": return new int[]{R.array.day_hot_n, R.array.day_hot_v, R.string.day_hot_h};
             case "day_full": return new int[]{R.array.day_full_n, R.array.day_full_v, R.string.day_full_h};
             case "day_sleep": return new int[]{R.array.day_sleep_n, R.array.day_sleep_v, R.string.day_sleep_h};
             case "day_missed": return new int[]{R.array.day_missed_n, R.array.day_missed_v, R.string.day_missed_h};
@@ -22,6 +25,7 @@ public class Choice extends Activity {
             case "bt_off": return new int[]{R.array.wait_n, R.array.wait_v, R.string.bt_h};
             case "applock_grace": return new int[]{R.array.grace_n, R.array.grace_v, R.string.grace_h};
             case "rec_keep": return new int[]{R.array.keep_n, R.array.keep_v, R.string.keep_h};
+            case "louder": return new int[]{R.array.loud_n, R.array.loud_v, R.string.loud_h};
             case "callgain": return new int[]{R.array.gain_n, R.array.gain_v, R.string.gain_h};
             case "chglimit": return new int[]{R.array.limit_n, R.array.limit_v, R.string.limit_h};
             case "vib": return new int[]{R.array.vib_n, R.array.vib_v, 0};
@@ -39,9 +43,10 @@ public class Choice extends Activity {
         super.onCreate(b); String key = null; CharSequence title = null;
         try { ActivityInfo i = getPackageManager().getActivityInfo(getComponentName(), PackageManager.GET_META_DATA); key = i.metaData.getString(Entries.S + "keyhint"); title = i.loadLabel(getPackageManager()); } catch (Exception e) { }
         int[] a = arrays(key); if (a == null) { finish(); return; }
+        if (Anim.refused(this, key, title)) return;
         final String k = key; final String[] v = getResources().getStringArray(a[1]);
         AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(title).setNegativeButton(android.R.string.cancel, null).setOnDismissListener(x -> finish())
-            .setSingleChoiceItems(a[0], index(this, key), (x, i) -> { App.of(this).prefs.edit().putString(k, v[i]).commit(); x.dismiss(); });
+            .setSingleChoiceItems(a[0], index(this, key), (x, i) -> { SharedPreferences p = App.of(this).prefs; boolean same = v[i].equals(p.getString(k, null)); p.edit().putString(k, v[i]).commit(); if (same && k.equals("day_sleep") && DayMain.it != null) Features.safe(k, DayMain.it.sleep::update); x.dismiss(); });   // the same time again starts the sleep timer anew
         if (a[2] != 0) { TextView t = new TextView(this); t.setText(a[2]); t.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small); int p = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24, getResources().getDisplayMetrics()); t.setPadding(p, p / 3, p, 0); d.setView(t); }
         Features.guarded(this, k, title, d);
     }

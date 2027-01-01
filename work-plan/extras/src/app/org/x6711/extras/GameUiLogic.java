@@ -4,13 +4,13 @@ import java.util.*;
 final class GameUiLogic {
     static String time(long ms) { long m = Math.max(0, ms) / 60000; return m < 1 ? "under a minute" : m < 60 ? m + " min" : m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min"); }
     static String clock(long ms) { long s = Math.max(0, (ms + 999) / 1000); return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60); }
-    static String level(String l) { switch (l == null ? "" : l) { case "max": return "Maximum"; case "long": return "Long play"; case "off": return "Only recorded"; } return "Balanced"; }
+    static String level(String l) { switch (l == null ? "" : l) { case "max": return "Maximum"; case "long": return "Long play"; case "off": return "Only recorded"; case "test": return "Changing levels (test)"; } return "Balanced"; }
     static String num(int v, String unit) { return v < 0 ? "–" : v + unit; }
     static String deg(float v) { return v < 0 ? "–" : Math.round(v) + "°"; }
     static float warm(GameEngineApi.Status s) { return s.skinTemp >= 0 ? s.skinTemp : s.batteryTemp; }
     /** The small meter: only what is known. */
     static String meter(GameEngineApi.Status s) {
-        List<String> l = new ArrayList<>(); if (s.fps >= 0) l.add(s.fps + " fps"); if (warm(s) >= 0) l.add(deg(warm(s))); if (s.batteryPercent >= 0) l.add(s.batteryPercent + "%"); if (s.pingMs >= 0) l.add(s.pingMs + " ms");
+        List<String> l = new ArrayList<>(); if (s.fps >= 0) l.add(s.fps + " fps"); if (warm(s) >= 0) l.add(deg(warm(s))); if (s.batteryPercent >= 0) l.add(s.batteryPercent + "%"); if (s.pingMs >= 0) l.add(s.pingMs + " ms"); if (!s.test.isEmpty()) l.add(s.test);
         return String.join("  ", l); }
     static String left(int minutes, int matches) { return minutes < 0 ? "" : "About " + time(minutes * 60000L) + " left" + (matches < 0 ? "" : matches == 0 ? ", not enough for a full match" : matches == 1 ? ", about 1 match" : ", about " + matches + " matches"); }
     static long played(List<GameEngineApi.Session> all, String pkg, long since) { long t = 0; for (GameEngineApi.Session s : all) if ((pkg == null || pkg.equals(s.pkg)) && s.start >= since) t += s.playedMs; return t; }
@@ -22,7 +22,7 @@ final class GameUiLogic {
     /** Compares the two newest sessions of one game that were played with different levels. Honest: says so when they cannot be compared. */
     static String compare(List<GameEngineApi.Session> all, String pkg) {
         GameEngineApi.Session a = null, b = null;
-        for (GameEngineApi.Session s : all) if (s.pkg.equals(pkg) && s.playedMs >= 600000) { if (a == null) a = s; else if (!s.level.equals(a.level)) { b = s; break; } }
+        for (GameEngineApi.Session s : all) if (s.pkg.equals(pkg) && s.playedMs >= 600000 && !s.level.equals("test")) { if (a == null) a = s; else if (!s.level.equals(a.level)) { b = s; break; } }
         if (a == null || b == null) return "Play this game twice for at least 10 minutes, each time with another power level. Then this shows which one was really better on your phone.";
         String n = level(a.level) + " and " + level(b.level); long lo = Math.min(a.playedMs, b.playedMs), hi = Math.max(a.playedMs, b.playedMs);
         if (hi > lo * 2) return n + ": not comparable, one game was much longer than the other.";

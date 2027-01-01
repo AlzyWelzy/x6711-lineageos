@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_t">Routines</string>
+    <string name="pad_t">Touchpad and keyboard for a computer</string><string name="pad_s">This phone controls a computer over Bluetooth, only while the page is open</string>
+</resources>

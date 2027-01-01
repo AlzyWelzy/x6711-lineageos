@@ -53,10 +53,15 @@ ANCH = "for f in /vendor/lib/mtk-ril.so /vendor/lib64/mtk-ril.so /vendor/lib/lib
 assert s.count(ANCH) == 1; k = s.index(ANCH); e0 = s.index("\ndone\n", k) + 6; blk = s[k:e0]; assert blk.count("AT+EAIC=2") == 1
 s = s[:k] + cut(blk, "    # shellcheck disable=SC2010\n", 'mount -o bind "/mnt/phh/$b" "$f"\n') + s[e0:]
 s = cut(s, "if ! getprop ro.vendor.build.fingerprint | grep -q -e samsung/;then\n    if mount -o remount,rw /system; then", "    mount -o remount,ro / || true\nfi\n")
+# --- first start after an update: the new mark goes to a side file, and x6711-noauto.sh moves it into place when the start has finished. So while a side file is left, the last start was cut short and this one is an update again. Until then the remembered app list of the other build is not used.
+UP = '    [ -n "$gsi_fp_file" ] && echo "$gsi_fp" > "$gsi_fp_file"\n    # signal PMS to run post-upgrade steps.\n    resetprop_phh -n persist.pm.mock-upgrade true\n'; UQ = '    [ -f "$gsi_fp_file" ] && prev_gsi_fp="$(cat "$gsi_fp_file")"\n'; assert s.count(UP) == 1 and s.count(UQ + "fi\nif [") == 1
+s = s.replace(UP, UP.replace('> "$gsi_fp_file"', '> "$gsi_fp_file.new"') + "    resetprop_phh -n pm.boot.disable_package_cache true\n").replace(UQ, UQ + '    [ -s "$gsi_fp_file.new" ] && prev_gsi_fp=unfinished\n'); assert "[ -s $M.new ] && mv -f $M.new $M " in open(R + "/work-plan/w12-fixes/x6711-noauto.sh").read()
 # --- call loudness: full 15 steps in the vendor sound driver + full earpiece level (work-plan/volume, copied to memory at boot, vendor untouched)
 VS = open(R + "/work-plan/volume/snippet.sh").read(); assert VS.count("x6711_call_volume") == 2; assert s.count(ANCH) == 1; k = s.index(ANCH); s = s[:k] + VS.rstrip("\n") + "\n" + s[k:]
 # --- call loudness part 2: louder received voice (digital gain in the vendor speech table; the vendor limiter stays on) (work-plan/volume2/speech)
 SS = open(os.environ.get("X6711_EXTRAS", R + "/work-plan/extras") + "/rom/snippet-speech.sh").read(); assert SS.count("x6711_speech_gain") == 2; assert s.count(ANCH) == 1; k = s.index(ANCH); s = s[:k] + SS.rstrip("\n") + "\n" + s[k:]
+# --- smoother scrolling: resting floor for the processor while an app is in front (work-plan/w24-lean, measured)
+SP_ = open(R + "/work-plan/w24-lean/snippet-speed.sh").read(); assert SP_.count("x6711_table ") == 3; assert s.count(ANCH) == 1; k = s.index(ANCH); s = s[:k] + SP_.rstrip("\n") + "\n" + s[k:]
 assert s.index("\nx6711_call_volume\n") < s.index("\nx6711_speech_gain \"$(cat /metadata") < s.index(ANCH)
 assert "EAIC" not in s and "force_cognitive true" in s and "resize2fs /dev/root" not in s
 run("sh", "-n", input=s.encode()); put(RW, s.encode(), RW)
@@ -65,16 +70,18 @@ M = "/system/etc/vintf/compatibility_matrix.5.xml"; assert not exists(M)
 put(M, open(P + "/compatibility_matrix.5.xml", "rb").read(), "/system/etc/vintf/compatibility_matrix.6.xml")
 # --- Google Play services: on Android 17 it is an APEX module, already in this image. Never add a GmsCore.apk next to it.
 assert exists("/system/product/apex/com.google.android.gmssystem.prodvic.apex") and not exists("/system/product/priv-app/GmsCore")
+# Google apps: on by default. X6711_GOOGLE=0 keeps the LineageOS apps (for builds without the Google files, which cannot be published)
+GOOGLE = os.environ.get("X6711_GOOGLE", "1") != "0"; print("Google apps:", GOOGLE)
 # --- debloat
 # MtkInCallService sets call volume on a different (logarithmic) scale; the driver fix above replaces it
 for d in ("/system/product/priv-app/Velvet", "/system/product/priv-app/Wellbeing", "/system/app/QcRilAm", "/system/priv-app/MtkInCallService"): rmtree(d)
-# owner's choice: no Android Auto, Family Link, TalkBack, printing; plus unused extras (work-plan/debloat)
-for d in ("/system/product/priv-app/AndroidAutoStub", "/system/product/priv-app/FamilyLinkParentalControls", "/system/product/app/talkback",
-          "/system/priv-app/BuiltInPrintService", "/system/app/PrintSpooler", "/system/app/PrintRecommendationService", "/system/app/EasterEgg", "/system/app/BasicDreams",
+# no Android Auto and Family Link, plus unused extras (work-plan/debloat). Screen reader and printing: taken out of the owner's own version only
+for d in ("/system/product/priv-app/AndroidAutoStub", "/system/product/priv-app/FamilyLinkParentalControls",
+          *(("/system/product/app/talkback", "/system/priv-app/BuiltInPrintService", "/system/app/PrintSpooler", "/system/app/PrintRecommendationService") if GOOGLE else ()), "/system/app/EasterEgg", "/system/app/BasicDreams",
           "/system/product/app/PhotoTable", "/system/app/PartnerBookmarksProvider", "/system/product/app/ApertureLensLauncher", "/system/system_ext/priv-app/Seedvault",
           "/system/system_ext/app/LocalContactsBackup", "/system/priv-app/DeviceAsWebcam", "/system/priv-app/DeviceDiagnostics", "/system/app/BookmarkProvider",
           "/system/product/app/PrebuiltExchange3Google", "/system/system_ext/priv-app/GoogleFeedback"): rmtree(d)
-for q in ("/system/etc/default-permissions/default-permissions_bips.xml", "/system/etc/default-permissions/default-permissions_printrecommendationservice.xml",
+for q in (*(("/system/etc/default-permissions/default-permissions_bips.xml", "/system/etc/default-permissions/default-permissions_printrecommendationservice.xml") if GOOGLE else ()),
           "/system/system_ext/etc/sysconfig/allowlist_com.stevesoltys.seedvault.xml", "/system/system_ext/etc/permissions/permissions_com.stevesoltys.seedvault.xml",
           "/system/system_ext/etc/default-permissions/default-permissions_com.stevesoltys.seedvault.xml", "/system/system_ext/etc/default-permissions/default-permissions_org.calyxos.backup.contacts.xml",
           "/system/product/overlay/DeviceDiagnostics__lineage_arm64_bgN4__auto_generated_rro_product.apk"):
@@ -99,14 +106,16 @@ assert b"Lorg/x6711/extras/SimRecorder;" in zipfile.ZipFile(XE + "/X6711Extras.a
 assert b"CONTROL_INCALL_EXPERIENCE" in run("debugfs", "-R", f"cat {PE}/permissions/privapp-permissions-org.x6711.extras.xml", T), "without this entry the phone does not start"
 assert b"READ_CONTACTS" in run("debugfs", "-R", f"cat {PE}/default-permissions/default-permissions-org.x6711.extras.xml", T)
 run("sh", "-n", XE + "/rom/x6711-extras.sh"); put("/system/bin/x6711-extras.sh", open(XE + "/rom/x6711-extras.sh", "rb").read(), RW)
+# --- security policy: the display service may hand its answer (the picture) to our root helper; without these two rules "Take a picture" in a game waits for ever. Checked on the phone with Android's own policy compiler.
+SE = "/system/system_ext/etc/selinux/system_ext_sepolicy.cil"; sc = get(SE).decode(); RULES = "(allow surfaceflinger phhsu_daemon (binder (call transfer)))\n(allow surfaceflinger phhsu_daemon (fd (use)))\n"
+assert "(type phhsu_daemon)" in sc and "allow surfaceflinger phhsu_daemon" not in sc and sc.endswith("\n"); put(SE, (sc + RULES).encode(), SE)
 put("/system/etc/init/x6711-extras.rc", open(XE + "/rom/x6711-extras.rc", "rb").read(), "/system/etc/init/phh-ota.rc")
 if MODE == "test": put("/system/etc/init/x6711-roottest.rc", open(XE + "/rom/x6711-roottest.rc", "rb").read(), "/system/etc/init/phh-ota.rc")
 assert exists("/system/etc/init/x6711-roottest.rc") == (MODE == "test")
 # --- compile the everyday system apps once, after setup (work-plan/w8-perf)
 AO = R + "/work-plan/w8-perf/rom/x6711-aot"; run("sh", "-n", AO + ".sh"); put("/system/bin/x6711-aot.sh", open(AO + ".sh", "rb").read(), RW); put("/system/etc/init/x6711-aot.rc", open(AO + ".rc", "rb").read(), "/system/etc/init/phh-ota.rc")
-# --- camera app opens the front camera first: the rear camera hardware of this phone is dead (work-plan/camfront)
-if os.environ.get("X6711_FRONTCAM", "1") != "0":
-    CA = "/system/product/app/Aperture"; put(CA + "/Aperture.apk", open(R + "/work-plan/camfront/Aperture.apk", "rb").read(), CA + "/Aperture.apk"); rmtree(CA + "/oat")
+# --- the rear camera of this phone is dead hardware and crashes the camera service when an app opens it: the working front camera answers for both (work-plan/camera). X6711_FRONTCAM=0 for a phone whose rear camera works
+if os.environ.get("X6711_FRONTCAM", "1") != "0": CS = "/system/bin/cameraserver"; get(CS); run(sys.executable, R + "/work-plan/camera/patch-cameraserver.py", W + "/system_bin_cameraserver", W + "/cameraserver.new"); put(CS, open(W + "/cameraserver.new", "rb").read(), CS)
 # --- no apps installed behind the owner's back: after setup the maker list of the Play Store is removed and switched off (work-plan/w12-fixes)
 NA = R + "/work-plan/w12-fixes/x6711-noauto"; run("sh", "-n", NA + ".sh"); put("/system/bin/x6711-noauto.sh", open(NA + ".sh", "rb").read(), RW); put("/system/etc/init/x6711-noauto.rc", open(NA + ".rc", "rb").read(), "/system/etc/init/phh-ota.rc")
 # --- SD card auto-copy: off unless switched on in X6711 Extras
@@ -124,8 +133,6 @@ for d in ("/system/system_ext/priv-app/ImsStack", "/system/system_ext/priv-app/I
 for q in ("/system/system_ext/etc/permissions/com.android.imsstack.xml", "/system/system_ext/etc/sysconfig/com.android.imsstack.xml", "/system/system_ext/etc/sysconfig/preinstalled-packages-imsmedia.xml",
           *(f"/system/system_ext/apex/com.android.vndk.v{v}.apex" for v in (28, 29, 30, 32, 33, 34))): assert exists(q), q; dw([f"rm {q}"]); assert not exists(q); print("  removed", q)
 assert exists("/system/system_ext/apex/com.android.vndk.v31.apex")
-# Google apps: on by default. X6711_GOOGLE=0 keeps the LineageOS apps (for builds without the Google files, which cannot be published)
-GOOGLE = os.environ.get("X6711_GOOGLE", "1") != "0"; print("Google apps:", GOOGLE)
 if GOOGLE:
     # --- Google Phone, Messages and Contacts instead of the AOSP ones (work-plan/w9-phone)
     # Same names as Google's own phones use: config_defaultDialer is the ONE package Telecom uses as phone role default, call screen and emergency call screen.
@@ -164,32 +171,32 @@ if GOOGLE:
         s = s.replace(k, k + "cmd package compile -m speed com.google.android.dialer >/dev/null 2>&1\n")
         run("sh", "-n", input=s.encode()); put(q, s.encode(), q)
     assert exists(PP + "/framework/com.google.android.dialer.support.jar") and not exists(PP + "/priv-app/Dialer") and not exists(AP + "/messaging") and not exists(PP + "/priv-app/Contacts")
-    # --- Google apps instead of the LineageOS ones: Chrome, Gboard, Photos, Calendar, Clock, Calculator, YouTube Music, Files, WebView (work-plan/w9-apps)
-    # Goes in scripts/build-los24.py right before "# --- tuning". Works before or after work-plan/w9-phone/phone-part.py. All apps are ordinary system apps, none is privileged.
+    # --- Google apps instead of the LineageOS ones, core apps only: Chrome, Gboard, Photos, Calendar, Clock, Calculator, Files, WebView, Google app, Camera Go (work-plan/w9-apps). All others are ordinary apps outside the ROM (w22-removable)
+    # Goes in scripts/build-los24.py right before "# --- tuning". Works before or after work-plan/w9-phone/phone-part.py. All apps are ordinary system apps; only the Google app is privileged, or it may not listen for "Hey Google" like on other phones (its permissions are in the base image already).
     WG = R + "/work-plan/w9-apps/rom"; PG = "/system/product"; AG = PG + "/app"; PHD = PG + "/priv-app/Phonesky"; PHA = PHD + "/Phonesky.apk"; XL = PG + "/etc/permissions/com.google.android.dialer.support.xml"
     gf = []
     for l in open(WG + "/SHA256SUMS"):
         h_, n_ = l.split(); assert hashlib.file_digest(open(f"{WG}/{n_}", "rb"), "sha256").hexdigest() == h_, "changed file " + n_; gf.append(n_)
-    assert sorted(gf) == sorted(os.path.relpath(os.path.join(a, f), WG) for a, _, c in os.walk(WG) for f in c if f != "SHA256SUMS") and len({n.split("/")[1] for n in gf if n.startswith("app/")}) == 23
+    assert sorted(gf) == sorted(os.path.relpath(os.path.join(a, f), WG) for a, _, c in os.walk(WG) for f in c if f != "SHA256SUMS") and len({n.split("/")[1] for n in gf if n.startswith("app/")}) == 10
     # room: the apps need about 1 GB more than the image has; grown here so the truncate value at the top can stay. The last step shrinks the image again.
     need = sum(os.path.getsize(f"{WG}/{n}") for n in gf) + (900 << 20); fb = int(re.search(r"(?m)^Free blocks:\s+(\d+)", run("dumpe2fs", "-h", T).decode()).group(1)) * 4096
     if fb < need: run("e2fsck", "-fy", T, ok=(0, 1)); run("truncate", "-s", str((os.path.getsize(T) + need - fb + 4095) // 4096 * 4096), T); run("resize2fs", T)
     # new files first: files that stay in the image are the pattern for owner, mode and label
     for n in gf:
-        k, f_ = n.split("/", 1); q = {"app": AG + "/" + f_, "overlay": PG + "/overlay/" + f_, "xml": f"{PG}/etc/{'sysconfig' if f_.startswith('sysconfig') else 'default-permissions'}/{f_}"}[k]; assert not exists(q), q
+        k, f_ = n.split("/", 1); B_ = PG + "/priv-app" if f_.startswith("Velvet/") else AG; q = {"app": B_ + "/" + f_, "overlay": PG + "/overlay/" + f_, "xml": f"{PG}/etc/{'sysconfig' if f_.startswith('sysconfig') else 'default-permissions'}/{f_}"}[k]; assert not exists(q), q
         if k == "app":
             c = f_.split("/")[:-1]
             for i in range(1, len(c) + 1):
-                if not exists(AG + "/" + "/".join(c[:i])): mkdir(AG + "/" + "/".join(c[:i]), PHD)
+                if not exists(B_ + "/" + "/".join(c[:i])): mkdir(B_ + "/" + "/".join(c[:i]), PHD)
         put(q, open(f"{WG}/{n}", "rb").read(), {"app": PHA, "overlay": PG + "/overlay/GmsOverlay.apk", "xml": XL}[k])
     # the replaced apps with their precompiled code. GoogleCalendarSyncAdapter: the same sync service is inside Google Calendar
-    for d in ("Jelly", "LatinIME", "Glimpse", "Etar", "DeskClock", "ExactCalculator", "Twelve", "webview", "GoogleCalendarSyncAdapter", "Recorder"): rmtree(AG + "/" + d)   # Recorder: Google's own takes over (owner, 1 Jan 2027)
+    for d in ("Jelly", "LatinIME", "Glimpse", "Etar", "DeskClock", "ExactCalculator", "Twelve", "webview", "GoogleCalendarSyncAdapter", "Recorder", "Aperture"): rmtree(AG + "/" + d)   # Recorder: Google's own takes over (owner, 1 Jan 2027)
     rmtree("/system/system_ext/priv-app/AudioFX"); dw(["rm /system/system_ext/etc/permissions/AudioFX.xml"]); assert not exists("/system/system_ext/etc/permissions/AudioFX.xml")   # the owner does not want it
     FS = open(R + "/work-plan/w14-apps/snippet-fm.sh").read(); s = get(RW).decode(); k = "\nx6711_call_volume\n"; assert s.count(k) == 1 and "x6711_no_fm" not in s; s = s.replace(k, k + FS); run("sh", "-n", input=s.encode()); put(RW, s.encode(), RW)
     # their overlays, rules and keyboard libraries
     SG = PG + "/etc/sysconfig"
     for q in (PG + "/overlay/GlimpseFrameworksBaseOverlay.apk", PG + "/overlay/LatinIME__lineage_arm64_bgN4__auto_generated_rro_product.apk",
-              *(f"{SG}/{a}-org.lineageos.{b}.xml" for a in ("initial-package-stopped-states", "preinstalled-packages") for b in ("etar", "glimpse", "jelly", "twelve")), SG + "/org.lineageos.etar.allowlist.xml",
+              *(f"{SG}/{a}-org.lineageos.{b}.xml" for a in ("initial-package-stopped-states", "preinstalled-packages") for b in ("etar", "glimpse", "jelly", "twelve", "aperture")), PG + "/overlay/ApertureFrameworksBaseOverlay.apk", SG + "/org.lineageos.etar.allowlist.xml",
               SG + "/com.android.deskclock_allowlist.xml", "/system/etc/sysconfig/com.android.deskclock_whitelist.xml", PG + "/etc/default-permissions/com.android.deskclock_default-permissions.xml", SG + "/preinstalled-packages-media-product.xml",
               PG + "/lib/libjni_latinimegoogle.so", PG + "/lib64/libjni_latinimegoogle.so", PG + "/lib64/libjni_latinime.so"):
         assert exists(q), q; dw([f"rm {q}"]); assert not exists(q); print("  removed", q)
@@ -210,9 +217,45 @@ if GOOGLE:
         run("sh", "-n", input=s.encode()); put(q, s.encode(), q)
     # this ROM must have exactly one app for each job, and all parts of it
     for n in gf:
-        if n.startswith("app/"): assert exists(PG + "/" + n), n
+        if n.startswith("app/"): assert exists(PG + "/" + ("priv-" if n.startswith("app/Velvet/") else "") + n), n
     assert exists(PG + "/overlay/treble-overlay-highpriomisc.apk")   # its list names com.google.android.webview first
-    assert all(exists(p) for p in (AG + "/Aperture", AG + "/RecorderPrebuilt", "/system/priv-app/CalendarProvider", "/system/system_ext/priv-app/Launcher3QuickStep"))
+    assert all(exists(p) for p in (AG + "/CameraGo", "/system/priv-app/CalendarProvider", "/system/system_ext/priv-app/Launcher3QuickStep"))
+    # --- genuine Google parts instead of Markup/Sounds/Wallpaper/emergency pages of LineageOS, and parts nobody uses taken out (work-plan/w18-swaps, see SOURCES.md there)
+    # Goes in scripts/build-los24.py inside "if GOOGLE:", after the Google apps block (uses its drop, PG, AG, PHD, PHA, XL). X6711_CAPTION=0 leaves the Live Caption trial out.
+    WS = R + "/work-plan/w18-swaps"; CAPTION = os.environ.get("X6711_CAPTION", "1") != "0"; print("Live Caption trial:", CAPTION); SX = "/system/system_ext"; sf = []
+    for t_ in ["rom"] + ["rom-caption"] * CAPTION:
+        l_ = [l.split() for l in open(f"{WS}/{t_}/SHA256SUMS")]
+        for h_, n_ in l_: assert hashlib.file_digest(open(f"{WS}/{t_}/{n_}", "rb"), "sha256").hexdigest() == h_, "changed file " + n_; sf.append((f"{WS}/{t_}/{n_}", "/" + n_))
+        assert sorted(n for _, n in l_) == sorted(os.path.relpath(os.path.join(a, f), f"{WS}/{t_}") for a, _, c in os.walk(f"{WS}/{t_}") for f in c if f != "SHA256SUMS"), "files without a sum in " + t_
+    assert len(sf) == (22 if CAPTION else 16)
+    need = sum(os.path.getsize(a) for a, _ in sf) + (100 << 20); fb = int(re.search(r"(?m)^Free blocks:\s+(\d+)", run("dumpe2fs", "-h", T).decode()).group(1)) * 4096
+    if fb < need: run("e2fsck", "-fy", T, ok=(0, 1)); run("truncate", "-s", str((os.path.getsize(T) + need - fb + 4095) // 4096 * 4096), T); run("resize2fs", T)
+    # new files first: files that stay in the image are the pattern for owner, mode and label
+    EI = SX + "/priv-app/EmergencyInfo"
+    for a, q in sf:
+        assert not exists(q), q; se = q.startswith(SX + "/")
+        for i in range(4, q.count("/")):
+            d = "/".join(q.split("/")[:i + 1])
+            if re.search(r"/(priv-)?app/[^/]+", d) and not exists(d): mkdir(d, EI if se else PHD)
+        put(q, open(a, "rb").read(), (SX + "/etc/permissions/com.android.emergency.xml" if se else XL) if q.endswith(".xml") else PG + "/overlay/GmsOverlay.apk" if "/overlay/" in q else EI + "/EmergencyInfo.apk" if se else PHA)
+    # the replaced and the unused parts, with their precompiled code
+    for d in (*(AG + "/" + x for x in ("Canvas", "Backgrounds", "Camelot", "ThemesStub")), "/system/priv-app/SoundPicker", "/system/priv-app/CellBroadcastLegacyApp", *(SX + "/priv-app/" + x for x in ("ThemePicker", "StatementService", "QuickAccessWallet", "StorageManager"))): rmtree(d)
+    for q in (*(f"{SX}/etc/permissions/{x}.xml" for x in ("android.software.theme_picker", "com.android.statementservice", "com.android.storagemanager")), SX + "/etc/sysconfig/preinstalled-packages-media-system-ext.xml", PG + "/overlay/StorageManager__lineage_arm64_bgN4__auto_generated_rro_product.apk"):
+        assert exists(q), q; dw([f"rm {q}"]); assert not exists(q); print("  removed", q)
+    # rules about them inside shared lists: user types go to the Google apps, the rest is dropped
+    for q, old, new in ((PG + "/etc/sysconfig/preinstalled-packages-platform-aosp-product.xml", "com.android.wallpaper", "com.google.android.apps.wallpaper"), ("/system/etc/sysconfig/preinstalled-packages-platform.xml", "com.android.soundpicker", "com.google.android.soundpicker")):
+        s = get(q).decode(); assert s.count(f'package="{old}"') == 1, q; put(q, s.replace(f'package="{old}"', f'package="{new}"').encode(), q)
+    drop("/system/etc/sysconfig/preinstalled-packages-platform-telephony-system.xml", r'(?s)[ \t]*<!-- Cell Broadcast Legacy \(CellBroadcastLegacyApp\) -->\s*<install-in-user-type package="com\.android\.cellbroadcastreceiver">.*?</install-in-user-type>\n', 1)
+    drop("/system/etc/permissions/platform.xml", r'(?m)^[ \t]*<allow-in-power-save package="com\.android\.cellbroadcastreceiver" />\n', 1)
+    drop("/system/etc/permissions/privapp-permissions-platform.xml", r'(?s)[ \t]*<privapp-permissions package="com\.android\.(?:soundpicker|wallpaper)">(?:(?!</privapp-permissions>).)*</privapp-permissions>\n\n?', 2)
+    drop("/system/etc/sysconfig/hiddenapi-package-whitelist.xml", r'(?m)^[ \t]*<hidden-api-whitelisted-app package="com\.android\.(?:statementservice|storagemanager|wallpaper)" />\n', 3)
+    # what must still be there: the live wallpaper chooser, the five-press emergency call, the new cell broadcast module's rule, Files (frees up space) and, for captions, the app that writes the flags
+    assert all(exists(p) for p in ("/system/priv-app/LiveWallpapersPicker", EI + "/EmergencyInfo.apk", AG + "/FilesPrebuilt", AG + "/MarkupGoogle_v2/lib/arm64/libsketchology_native.so")) and (not CAPTION or exists(SX + "/priv-app/SimpleDeviceConfig"))
+    s = get("/system/etc/permissions/platform.xml").decode(); assert 'allow-in-power-save package="com.android.cellbroadcastreceiver.module"' in s and 'allow-in-power-save package="com.android.emergency"' in s
+    assert 'package="com.android.wallpaper.livepicker"' in get("/system/etc/permissions/privapp-permissions-platform.xml").decode()
+# --- "Hey Google": only the Google app itself listens (in software). The voice training modules of the phone maker must NOT be added: the chip firmware of this phone has no voice detection, so Google would wait for a deaf chip (work-plan/w15-voice)
+# --- the base image's USB repair for other phones (Exynos) is cut out: if it ever ran here, it would switch USB off and restart the fingerprint service just after the start (hunt16, audit21)
+q = "/system/bin/phh-on-boot.sh"; s = get(q).decode(); s, c = re.subn(r'(?s)# recover USB gadget if the UDC failed to bind during boot\..*?\nudc_state=.*?\n    fi\nfi\n\n', "", s); assert c == 1 and "biometrics-hal" not in s and "sys.usb.config" not in s and "media.swcodec" in s; run("sh", "-n", input=s.encode()); put(q, s.encode(), q)
 # --- tuning
 B = "/system/build.prop"; b = get(B).decode(); PB = "/system/product/etc/build.prop"; p = get(PB).decode(); EB = "/system/system_ext/etc/build.prop"; e = get(EB).decode()
 add = ["# X6711 tuning (see info/tuning-decisions.md)", "persist.vendor.swapfile_enable=false", "dalvik.vm.dex2oat-threads=6", "dalvik.vm.dex2oat-cpu-set=0,1,2,3,4,5",
@@ -244,6 +287,8 @@ on property:sys.boot_completed=1
     write /dev/cpuctl/foreground_window/cpu.shares 4196
 """
 put("/system/etc/init/x6711-tune.rc", rc.encode(), "/system/etc/init/phh-ota.rc")
+# --- lighter system: parts for other phones go (work-plan/w24-lean/BUILD-LIST.md)
+exec(open(R + "/work-plan/w24-lean/judge/lean-judged.py").read())
 # --- finish
 run("e2fsck", "-fy", T, ok=(0, 1)); run("e2fsck", "-fn", T); run("resize2fs", "-M", T); run("e2fsck", "-fn", T)
 n = int(re.search(r"(?m)^Block count:\s+(\d+)", run("dumpe2fs", "-h", T).decode()).group(1)); run("truncate", "-s", str(n * 4096), T); run("e2fsck", "-fn", T)
