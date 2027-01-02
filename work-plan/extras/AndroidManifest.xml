@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="26" android:versionName="5.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.x6711.extras" android:versionCode="27" android:versionName="5.8">
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
@@ -291,6 +291,11 @@
             <meta-data android:name="com.android.settings.summary_uri" android:value="content://org.x6711.extras.settings/"/>
         </activity-alias>
         <receiver android:name=".FeatureReceiver" android:exported="false" android:directBootAware="true"/>
+        <!-- Android's own row Settings > System > System update opens the first system app that answers; Google's page (priority 1) cannot know this system -->
+        <activity android:name=".UpdatePage" android:exported="true" android:label="@string/up_t" android:theme="@style/Page">
+            <intent-filter android:priority="100"><action android:name="android.settings.SYSTEM_UPDATE_SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
+        <service android:name=".Updates" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".CleanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".tiles.AdBlock" android:exported="true" android:label="@string/t_adblock" android:icon="@drawable/ic" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>

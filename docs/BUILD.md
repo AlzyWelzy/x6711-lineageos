@@ -28,7 +28,7 @@ Package names can differ between versions. `make.sh` stops and names every progr
 | USB debugging | Off until you switch it on | **Open to anyone who holds the phone** |
 | Root helper (`scripts/rootrun.sh`) | No | **Yes, open** |
 
-Most phone tests were made with the author's own variant, which has Google's apps built in. The variant you build here, with the LineageOS apps, had a shorter test on the same phone on 2 January 2027 (a `test` build): all its apps, a recorded call, camera, browser, printing, screen reader, the Settings pages of this project and a restart. A `final` build has not run on a phone yet; it differs only in the settings above and in less logging.
+Most phone tests were made with the author's own variant, which has Google's apps built in. The variant you build here, with the LineageOS apps, had a shorter test on the same phone on 2 January 2027 (a `test` build): all its apps, a recorded call, camera, browser, printing, screen reader, the Settings pages of this project and a restart. A `final` build of this variant has not run on a phone yet (the author's own `final` build has); it differs only in the settings above and in less logging.
 
 One exception to "off": if a start takes longer than 3 minutes, USB debugging opens without a question until the phone has started. This is how a phone that hangs can be rescued.
 

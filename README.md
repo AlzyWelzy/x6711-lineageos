@@ -2,7 +2,7 @@
 
 A custom ROM for one phone, made from source code and a public LineageOS 24 system image. You build it yourself with one command and can try it next to your stock system.
 
-> **Status: in testing.** It runs as a temporary system on one phone. The permanent installation has not been tried yet.
+> **Status: in testing.** It is permanently installed on one phone (the author's own variant, version 26, since 2 January 2027). Updating an installed system and going back to stock have not been tried on a real phone yet.
 >
 > Most phone tests were made with the author's own variant, which has Google's apps built in. The variant you build here, with the LineageOS apps, had a shorter test on the same phone on 2 January 2027 (a `test` build): all its apps, a recorded call, camera, browser, printing, screen reader, the Settings pages of this project and a restart.
 
@@ -35,6 +35,7 @@ Every switch sits on the normal Settings page it belongs to, and Settings search
 | Everyday | Remove apps you do not use, with or without their data | Tested |
 | Everyday | Phone as touchpad and keyboard over Bluetooth | Built |
 | Everyday | App timers, daily mobile data limit, favourites always ring, quiet calls from unknown numbers, missed call reminder, full before the alarm, sleep timer | Built |
+| Updates | *Settings > System > System update*: shows a newer version and what changed, once a day on Wi-Fi with a notification (on; can be switched off). It only reads the public file [updates.json](updates.json) and sends nothing about the phone. Installing is done from a computer | Built |
 | Privacy | App lock, theft and SIM alarm, no power menu while locked, two WhatsApp accounts | Built |
 | Privacy | Ad blocking in all apps, automatic restart, nothing runs while the switches are off | Tested |
 | Speed | Faster file access (140 to 690 MB/s on the test phone), system apps compiled once after the setup, a small clock floor for the app on screen: late pictures while scrolling Settings fell from 5-14 % to 0-2 % | Tested |

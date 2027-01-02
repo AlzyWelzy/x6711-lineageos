@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "builds": [
+    {
+      "build": 27,
+      "patch": "2026-12-01",
+      "changes": [
+        "New page: Settings > System > System update. It shows new versions and what changed in them",
+        "Checks once a day on Wi-Fi and tells you when there is a new version. You can switch this off"
+      ]
+    },
+    {
+      "build": 26,
+      "patch": "2026-12-01",
+      "changes": [
+        "Games start with game mode on and 70 % sharpness, very heavy ones with 60 %",
+        "The sharpness you chose for a game survives a restart"
+      ]
+    }
+  ]
+}
