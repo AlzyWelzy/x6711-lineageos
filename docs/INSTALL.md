@@ -7,7 +7,7 @@ Read the whole page once before you begin.
 | Way | What it does | Erases your phone? | Tested? |
 |---|---|---|---|
 | [A. Temporary system](#a-temporary-system-try-it-first) | Runs next to the stock system. A restart can bring stock back | Unlocking does; the installation itself does not | Yes, on one phone |
-| [B. Permanent system](#b-permanent-system) | Replaces the stock system | Yes | `check`, `install` and `verify`: yes, once, with the author's own variant. `update` and `restore`: only against a simulated phone |
+| [B. Permanent system](#b-permanent-system) | Replaces the stock system | Yes | `check`, `install`, `update` and `verify`: yes, once each, with the author's own variant. `restore`: only against a simulated phone |
 
 Start with A. Go to B only when calls, camera, Wi-Fi and everything else you need work in A.
 
@@ -82,7 +82,7 @@ If the new system does not start: hold the power button for about 15 seconds. Th
 
 ## B. Permanent system
 
-> **Tested on one phone only.** `install` worked there on 2 January 2027. `update` and `restore` were only tested against a simulated phone and a copy of this phone's partition table. Use it only if you have the complete stock firmware of your exact build.
+> **Tested on one phone only.** `install` and `update` worked there on 2 January 2027. `restore` was only tested against a simulated phone and a copy of this phone's partition table. Use it only if you have the complete stock firmware of your exact build.
 
 Put these files of **your own** stock firmware into the folder `restore/`, with a `SHA256SUMS` file: `vbmeta_b`, `system_b`, `system_ext_b`, `product_b`, `vendor_b`, `boot_b`, `vendor_boot_b`, `dtbo_b`, `vbmeta_system_b`, `vbmeta_vendor_b` (each `.img`). The script supports slot b only and stops on slot a.
 
@@ -118,7 +118,7 @@ If the system does not start, wait 10 minutes, go to fastboot with these keys, a
 ## Update to a newer build
 
 - **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files, apps or accounts there. It does **not** look at messages, contacts and the call list: save those too. Then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
-- **Permanent system:** `bash scripts/permanent.sh update`. Make the new build first: get the new source (`git pull`), keep the folder `keys/`, delete `images/rom-los24-final`, and run `scripts/make.sh final` again. The script names the build before it asks. If you kept an older build in a numbered folder (`images/rom-los24-final1`), it stops and asks you to choose one with `X6711_IMAGE=`. Your data stays. Do not do this when the new build has an older Android version or security date. This step is not tested on a real phone yet, so copy important things from the phone first.
+- **Permanent system:** `bash scripts/permanent.sh update`. Make the new build first: get the new source (`git pull`), keep the folder `keys/`, delete `images/rom-los24-final`, and run `scripts/make.sh final` again. The script names the build before it asks. If you kept an older build in a numbered folder (`images/rom-los24-final1`), it stops and asks you to choose one with `X6711_IMAGE=`. Your data stays. Do not do this when the new build has an older Android version or security date. This worked once on a real phone. Still copy important things from the phone first.
 
 Nothing is installed automatically. *Settings > System > System update* only tells you that a newer version exists and what changed.
 
