@@ -2,6 +2,20 @@
   "format": 1,
   "builds": [
     {
+      "build": 31,
+      "patch": "2026-12-01",
+      "changes": [
+        "Restoring messages and calls from a backup file should be much faster, and a counter shows how far it is",
+        "Check now finds a new version sooner"
+      ],
+      "files": [
+        {
+          "from": 30,
+          "bytes": 789719
+        }
+      ]
+    },
+    {
       "build": 30,
       "patch": "2026-12-01",
       "changes": [

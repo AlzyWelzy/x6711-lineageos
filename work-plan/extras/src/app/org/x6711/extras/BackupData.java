@@ -12,6 +12,7 @@ import org.json.*;
 final class BackupData {
     static final String LABEL = "x6711-backup-1", END = ".x6711backup"; static final long MAX = 400L << 20;
     private static final String[] SMS = {"address", "date", "date_sent", "read", "type", "body", "subject", "service_center"}, CALL = {"number", "date", "duration", "type", "name", "presentation", "new", "is_read"};
+    static volatile int done; static volatile Runnable step;   // how many rows are back, for the page
     static final class Count { int contacts, sms, calls, settings; }
     /** Requests to the helper, times and marks that only mean something on this very phone. */
     static boolean setting(String k) { return !(k.startsWith("saved_") || k.startsWith("up_") || k.startsWith("keep_") && k.contains("at") || Arrays.asList("locknow", "battinfo", "diary", "ota", "otaback", "smsop", "usbdrive", "game_first", "bypass", "lock_apps", "gameshot").contains(k)); }
@@ -63,7 +64,7 @@ final class BackupData {
         int n = 0; BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)); List<ContentValues> l = new ArrayList<>();
         for (String s; (s = r.readLine()) != null; ) { if (s.isEmpty()) continue; JSONObject o = new JSONObject(s); StringBuilder b = new StringBuilder(); for (String k : same) b.append(o.optString(k)).append('\u0001'); if (!have.add(b.toString())) continue; ContentValues v = new ContentValues(); for (String k : cols) if (o.has(k)) v.put(k, o.getString(k)); l.add(v); if (l.size() == 100) { n += add(c, u, l); l.clear(); } }
         return n + add(c, u, l); }
-    private static int add(Context c, Uri u, List<ContentValues> l) throws IOException { int n = 0; for (ContentValues v : l) { Uri r = c.getContentResolver().insert(u, v); if (r == null) throw new IOException("not stored"); n++; } return n; }
+    private static int add(Context c, Uri u, List<ContentValues> l) throws IOException { if (l.isEmpty()) return 0; int n = c.getContentResolver().bulkInsert(u, l.toArray(new ContentValues[0])); if (n != l.size()) throw new IOException("not stored"); done += n; Runnable r = step; if (r != null) r.run(); return n; }   // 100 at a time: the lists tell all apps about a change once, not 100 times
     /** Only names that are free or hold the same kind of value: a wrong kind would stop the app at every start. */
     static int settings(SharedPreferences p, JSONObject o) throws JSONException {
         SharedPreferences.Editor e = p.edit(); Map<String, ?> now = p.getAll(); int n = 0;

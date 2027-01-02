@@ -38,9 +38,10 @@ public class Updates extends JobService {
         if (busy) { if (done != null) done.run(); return; } busy = true; redraw(); final Context c = x.getApplicationContext();
         new Thread(() -> {
             Result r = Result.FAILED; String good = null;
-            for (String u : FROM) try { String s = source.read(net, u); UpdateLogic.parse(s); good = s; r = Result.OK; break; }
+            // by hand the second address goes first: GitHub renews it every minute, the first one only every five minutes
+            for (int i = 0; i < FROM.length; i++) { String u = FROM[net == null ? FROM.length - 1 - i : i]; try { String s = source.read(net, u); UpdateLogic.parse(s); good = s; r = Result.OK; break; }
                 catch (UnknownHostException | NoRouteToHostException | ConnectException e) { r = online(c) ? Result.FAILED : Result.OFFLINE; }
-                catch (IOException | org.json.JSONException | RuntimeException e) { Log.w(Features.TAG, "versions: " + e.getClass().getSimpleName()); r = online(c) ? Result.FAILED : Result.OFFLINE; }
+                catch (IOException | org.json.JSONException | RuntimeException e) { Log.w(Features.TAG, "versions: " + e.getClass().getSimpleName()); r = online(c) ? Result.FAILED : Result.OFFLINE; } }
             final Result end = r; final String s = good; UI.post(() -> { busy = false; last = end; Features.safe("versions", () -> keep(c, s, tell)); redraw(); if (done != null) done.run(); });
         }, "versions").start();
     }
