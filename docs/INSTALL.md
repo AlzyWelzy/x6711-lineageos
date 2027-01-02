@@ -120,7 +120,13 @@ If the system does not start, wait 10 minutes, go to fastboot with these keys, a
 - **Temporary system:** run `scripts/install-dsu.sh` with the new image. This **erases the data of the temporary system**. The script stops when it finds your files, apps or accounts there. It does **not** look at messages, contacts and the call list: save those too. Then run it again with `FORCE=1` in front. Started from stock, it cannot look inside the temporary system, so it stops whenever there is one.
 - **Permanent system:** `bash scripts/permanent.sh update`. Make the new build first: get the new source (`git pull`), keep the folder `keys/`, delete `images/rom-los24-final`, and run `scripts/make.sh final` again. The script names the build before it asks. If you kept an older build in a numbered folder (`images/rom-los24-final1`), it stops and asks you to choose one with `X6711_IMAGE=`. Your data stays. Do not do this when the new build has an older Android version or security date. This worked once on a real phone. Still copy important things from the phone first.
 
-Nothing is installed automatically. *Settings > System > System update* only tells you that a newer version exists and what changed.
+Nothing is installed without your tap. *Settings > System > System update* tells you that a newer version exists and what changed.
+
+**Without a computer (from version 28, permanent system only).** When a release has an update file for the installed version, the same page shows **Download and install**. The phone writes only the changed parts into free space beside the running system, checks the whole result, and switches over at the next start. If the new version does not start three times, the phone goes back by itself. You can also go back yourself on that page until the next update.
+
+- An update file fits only the exact image it was made from, and only when it is signed with the key in that image. **If you built your own image, the author's files do not fit it**: the phone says so and changes nothing. Make your own with `python3 scripts/make-ota.py OLD.img NEW.img 27 28 27-28.xup`, signed with your `keys/ota.pem`.
+- `make-ota.py` refuses to pack parts of files that are not from this project, because Google and vendor files may not be published.
+- The boot chain and the drivers are never touched.
 
 ## Back to stock
 

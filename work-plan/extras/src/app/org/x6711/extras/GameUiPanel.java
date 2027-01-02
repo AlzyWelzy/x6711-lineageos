@@ -21,7 +21,7 @@ final class GameUiPanel {
     final GameUi ui; final App app; final GameEngine game; final String pkg; private final Handler h; private final Context c; private final WindowManager wm; private final GameUiKit k; private final AudioManager am;
     private final Set<View> open = new LinkedHashSet<>(); private View handle, line, palmL, palmR, cover, micSign; private TextView meter; private FrameLayout sheet; private LinearLayout page; private ScrollView scroll;
     private String show = "panel"; private boolean watching, visible; private int orientation = -1; private float bright = -1; private String sub = "";
-    private TextView nFps, nTemp, nBatt, nPing, nLeft; private GameEngineApi.Status last;
+    private TextView nFps, nTemp, nBatt, nPing, nLeft; private GameEngineApi.Status last; private final CheckLogic.Cap cap = new CheckLogic.Cap(); private int limit;
     private final Runnable lineOff = () -> { drop(line); line = null; }, dim = () -> { if (handle != null) handle.animate().alpha(0.45f).setDuration(400); };
     private final ComponentCallbacks turned = new ComponentCallbacks() { @Override public void onConfigurationChanged(android.content.res.Configuration n) { h.post(() -> Features.safe("turned", GameUiPanel.this::place)); } @Override public void onLowMemory() {} };
 
@@ -85,9 +85,9 @@ final class GameUiPanel {
         String pos = all(app, "ui_meterpos", "tl"); WindowManager.LayoutParams p = params(-2, -2, (pos.startsWith("b") ? Gravity.BOTTOM : Gravity.TOP) | (pos.endsWith("r") ? Gravity.RIGHT : Gravity.LEFT), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         p.alpha = 0.75f; p.x = k.px(40); p.y = k.px(4); put(meter, p); numbers(game.status()); }
     void numbers(GameEngineApi.Status s) {
-        last = s; if (meter != null) { String t = GameUiLogic.meter(s); if (!t.contentEquals(meter.getText())) { meter.setText(t); meter.setVisibility(t.isEmpty() ? View.INVISIBLE : View.VISIBLE); } }
+        last = s; limit = cap.add(s.fps, s.hz); if (meter != null) { String t = GameUiLogic.meter(s); if (!t.contentEquals(meter.getText())) { meter.setText(t); meter.setVisibility(t.isEmpty() ? View.INVISIBLE : View.VISIBLE); } }
         if (sheet == null || nFps == null) return;
-        set(nFps, GameUiLogic.num(s.fps, "")); set(nTemp, GameUiLogic.deg(GameUiLogic.warm(s))); set(nBatt, GameUiLogic.num(s.batteryPercent, "%")); set(nPing, GameUiLogic.num(s.pingMs, "")); nTemp.setTextColor(s.throttle >= 2 ? k.error : k.text); String t = s.throttle >= 2 ? "Hot: the phone is slowing itself down." : s.plugged ? s.directPower ? "Direct power: the battery rests." : "Charging" : GameUiLogic.left(game.minutesLeft(), game.matchesLeft()); if (!s.test.isEmpty()) t += (t.isEmpty() ? "" : "\n") + "Best-setting test" + (s.test.contains("/") ? s.test.substring(4) : "") + ": waits while the panel is open."; set(nLeft, t); nLeft.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE); }
+        set(nFps, GameUiLogic.num(s.fps, "")); set(nTemp, GameUiLogic.deg(GameUiLogic.warm(s))); set(nBatt, GameUiLogic.num(s.batteryPercent, "%")); set(nPing, GameUiLogic.num(s.pingMs, "")); nTemp.setTextColor(s.throttle >= 2 ? k.error : k.text); String t = s.throttle >= 2 ? "Hot: the phone is slowing itself down." : s.plugged ? s.directPower ? "Direct power: the battery rests." : "Charging" : GameUiLogic.left(game.minutesLeft(), game.matchesLeft()); if (!s.test.isEmpty()) t += (t.isEmpty() ? "" : "\n") + "Best-setting test" + (s.test.contains("/") ? s.test.substring(4) : "") + ": waits while the panel is open."; if (limit > 0) t += (t.isEmpty() ? "" : "\n") + "The game itself stops at " + limit + " frames. Look for a frame rate setting in the game."; set(nLeft, t); nLeft.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE); }
     private static void set(TextView v, String t) { if (!t.contentEquals(v.getText())) v.setText(t); }
 
     // ---- one-line message: never touchable, gone after 3.5 seconds ----

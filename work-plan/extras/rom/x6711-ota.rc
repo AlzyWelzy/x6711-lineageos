@@ -1,0 +1,27 @@
+# X6711: updates without a computer. "boot" runs as soon as /metadata is there and looks only for one small file.
+on post-fs
+    exec_background u:r:phhsu_daemon:s0 root root -- /system/bin/x6711-ota.sh boot
+
+service x6711-ota /system/bin/x6711-ota.sh install
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    disabled
+    oneshot
+
+service x6711-otaback /system/bin/x6711-ota.sh back
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    disabled
+    oneshot
+
+service x6711-otadone /system/bin/x6711-ota.sh done
+    user root
+    group root system
+    seclabel u:r:phhsu_daemon:s0
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start x6711-otadone

@@ -64,6 +64,9 @@ features_apply() { # forget copied text, SIM guard, battery health page
     number battinfo; changed battinfo "$v" && [ "$v" != 0 ] && { # the folder belongs to the app: as in tell(), never write or chown through a link
         t=$CTL/batt.tmp; rm -rf "$t"; ( set -C; printf 'health=%s\ncycles=%s\n' "$(cat $CHG/battery_health_percent 2>/dev/null)" "$(cat $CHG/tran_battery_cycle 2>/dev/null)" > "$t" ) 2>/dev/null \
             && { chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/batt"; }; }
+    number ota; changed ota "$v" && [ "$v" != 0 ] && start x6711-ota
+    number otaback; changed otaback "$v" && [ "$v" != 0 ] && start x6711-otaback
+    number smsop; changed smsop "$v" && { [ "$v" != 0 ] && m=allow || m=default; cmd appops set org.x6711.extras WRITE_SMS $m >/dev/null 2>&1; }   # only while a backup is restored
     number diary; changed diary "$v" && [ "$v" != 0 ] && { diary_out </dev/null >/dev/null 2>&1 & }   # takes some seconds: the switches must not wait
     return 0
 }
@@ -291,7 +294,7 @@ case "$1" in
         cardstop) sh /system/bin/x6711-card.sh stop;;
         multi) read -r c v < "$CTL/multi"; rm -f "$CTL/multi"; case "$c:$v" in *[!0-9:]*|:*|*:|??????*) ;; *:0|*:1) timeout 5 service call audio "$c" i32 "$v" </dev/null >/dev/null 2>&1;; esac;;   # Android's own switch for "Music goes on when another app plays sound"
         esac;;
-    watch) mkdir -p $RUN; rm -rf "$CTL/appjob"; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo $RUN/x6711_diary; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive; rmdir $RUN/x6711_usbbusy 2>/dev/null
+    watch) mkdir -p $RUN; rm -rf "$CTL/appjob"; gameboost_off; rm -f $RUN/x6711_gboost; rm -f $RUN/x6711_clip $RUN/x6711_locknow $RUN/x6711_battinfo $RUN/x6711_diary $RUN/x6711_ota $RUN/x6711_otaback $RUN/x6711_smsop; rm -f $RUN/x6711_vib $RUN/x6711_dt2w $RUN/x6711_chglimit $RUN/x6711_usbdrive; rmdir $RUN/x6711_usbbusy 2>/dev/null
         i=0; while [ ! -f "$CTL/config" ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
         new_build; timeout 300 sh "$0" apply; ( sleep 1; t=$CTL/again.tmp; rm -rf "$t"; ( set -C; : > "$t" ) 2>/dev/null && mv -f "$t" "$CTL/again" ) &   # one more look once inotifyd watches: a switch saved during the first look would be missed
         exec inotifyd "$0" "$CTL:y";;

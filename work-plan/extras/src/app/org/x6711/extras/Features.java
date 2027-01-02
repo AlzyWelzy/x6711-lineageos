@@ -20,9 +20,9 @@ final class Features {
     void start() {
         safe("card", () -> app.registerReceiver(card, new IntentFilter(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE), Context.RECEIVER_EXPORTED));   // only the system can send this
         // one-shot requests to the root helper must not fire again after a restart
-        prefs.edit().putString("locknow", "0").putString("battinfo", "0").putString(Diary.KEY, "0").commit();
+        prefs.edit().putString("locknow", "0").putString("battinfo", "0").putString(Diary.KEY, "0").putString("ota", "0").putString("otaback", "0").putString("smsop", "0").commit();
         safe("game", game::start); safe("watch", watch::update); safe("open games", game::resync); safe("volume", volume::update); safe("louder", louder::start); safe("installs", this::installs); safe("ringer", ringer::update); safe("guard", guard::update);
-        safe("restart", restart::update); safe("battery", battery::update); safe("dns", dns::update); safe("radios", radios::update); safe("clean", () -> CleanJob.update(app)); safe("versions", () -> Updates.update(app)); safe("wallet", () -> AppOut.wallet(app));
+        safe("restart", restart::update); safe("battery", battery::update); safe("dns", dns::update); safe("radios", radios::update); safe("clean", () -> CleanJob.update(app)); safe("versions", () -> Updates.update(app)); safe("update", () -> Ota.started(app)); safe("wallet", () -> AppOut.wallet(app));
         safe(Anim.KEY, anim::update); safe(Multi.KEY, multi::update);
     }
     /** Called for every changed setting. true = it is ours and the root helper has nothing to do with it. */
@@ -57,7 +57,7 @@ final class Features {
     void fired(String action) { if (shots.fired(action)) return; if (GameUiTimer.fired(app, action)) return; if (Auto.fired(action)) return; if (!radios.fired(action)) restart.fired(action); }
 
     /** Our lines for the root helper, which checks every value. */
-    static String rootLines(SharedPreferences p) { StringBuilder b = new StringBuilder(); for (String k : new String[]{"clip", "locknow", "battinfo", Diary.KEY}) b.append(k).append('=').append(p.getString(k, "0")).append('\n'); return b.append(Keep.rootLine(p)).toString(); }
+    static String rootLines(SharedPreferences p) { StringBuilder b = new StringBuilder(); for (String k : new String[]{"clip", "locknow", "battinfo", Diary.KEY, "ota", "otaback", "smsop"}) b.append(k).append('=').append(p.getString(k, "0")).append('\n'); return b.append(Keep.rootLine(p)).toString(); }
 
     /** Answers Settings for the rows whose state is not simply a stored value. null = the normal answer. */
     Bundle answer(String method, String key, Bundle x) {

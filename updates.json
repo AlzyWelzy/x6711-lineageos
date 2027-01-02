@@ -2,6 +2,30 @@
   "format": 1,
   "builds": [
     {
+      "build": 29,
+      "patch": "2026-12-01",
+      "changes": [
+        "New page: Settings > System > Backup to a file. Contacts, messages, the call list and feature settings in one file with a password",
+        "Restoring adds only what is missing"
+      ],
+      "files": [
+        {
+          "from": 28,
+          "bytes": 10905969
+        }
+      ]
+    },
+    {
+      "build": 28,
+      "patch": "2026-12-01",
+      "changes": [
+        "Updates can be downloaded and installed on the phone, without a computer. The version before stays on the phone, so you can go back",
+        "New page: Settings > System > Phone check. It shows problems in plain words",
+        "A message when the charger is too weak for Direct power",
+        "The game panel tells you when a game limits its own frames"
+      ]
+    },
+    {
       "build": 27,
       "patch": "2026-12-01",
       "changes": [

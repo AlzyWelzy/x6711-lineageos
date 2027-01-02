@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="bak_t">Backup to a file</string><string name="bak_s">Contacts, messages, calls and feature settings</string>
+    <string name="check_t">Phone check</string><string name="check_s">Shows problems in plain words</string>
     <string name="up_t">System update</string>
     <string name="keep_t">Keep messages</string>
     <string name="day_hot">Hotspot data limit</string><string name="day_hot_h" formatted="false">Counted anew each time you switch the hotspot on. At the limit the hotspot goes off and you get a notice; the phone itself stays online. The phone counts a little late, so it can be somewhat more. Only mobile data counts, also when you share it by cable or Bluetooth.</string>

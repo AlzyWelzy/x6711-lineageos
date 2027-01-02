@@ -11,7 +11,7 @@ public class BatteryActivity extends Activity {
     @Override protected void onCreate(Bundle b) { super.onCreate(b); ui = new Ui(this, "Battery health"); ui.list(null, null); }
     @Override protected void onStart() { super.onStart(); last = registerReceiver(rx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); App.of(this).features.askRoot("battinfo"); Diary.ask(App.of(this)); draw(); }
     @Override protected void onStop() { h.removeCallbacks(tick); unregisterReceiver(rx); super.onStop(); }
-    private static int num(Map<String, String> m, String k) { try { return Integer.parseInt(m.getOrDefault(k, "").trim()); } catch (NumberFormatException e) { return -1; } }
+    static int num(Map<String, String> m, String k) { try { return Integer.parseInt(m.getOrDefault(k, "").trim()); } catch (NumberFormatException e) { return -1; } }
     private static String f(String s, Object... a) { return String.format(Locale.getDefault(), s, a); }
     /** Written by the root helper: the app itself may not read these files. */
     static Map<String, String> chip(Context c) {

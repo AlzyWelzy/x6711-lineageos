@@ -23,14 +23,17 @@ final class Battery {
     private boolean direct, cable; private int band = -1;
     private final BroadcastReceiver plug2 = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { Features.safe("direct power", () -> watch(Intent.ACTION_POWER_CONNECTED.equals(i.getAction()))); } };
     private final BroadcastReceiver level = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { Features.safe("direct power", () -> {
-        int p = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)), b = p < 15 ? 0 : p < 20 ? 1 : 2; if (b == band) return; band = b; f.app.writeConfig(); }); } };
+        int p = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)), b = p < 15 ? 0 : p < 20 ? 1 : 2; weak(); if (b == band) return; band = b; f.app.writeConfig(); }); } };
+    private final CheckLogic.Weak weak = new CheckLogic.Weak();
+    /** Direct power with a source that cannot feed the phone, for example the port of a computer: then the battery empties although the cable is in. Said once per cable. */
+    private void weak() { int ua = c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW); if (weak.add(android.os.SystemClock.elapsedRealtime(), ua)) alert(25, "This charger is too weak for Direct power", "The battery has to help and slowly gets emptier. Use the wall charger, or switch Direct power off."); }
     void direct() {
         boolean w = f.prefs.getBoolean("bypass", false) || f.watch.directPower() || f.game.directPower(); if (w == direct) return; direct = w;
         if (!w) { c.unregisterReceiver(plug2); watch(false); return; }
         IntentFilter i = new IntentFilter(Intent.ACTION_POWER_CONNECTED); i.addAction(Intent.ACTION_POWER_DISCONNECTED); c.registerReceiver(plug2, i, Context.RECEIVER_EXPORTED);   // only the system can send these
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); watch(b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
     }
-    private void watch(boolean on) { if (on == cable) return; cable = on; band = -1; if (on) c.registerReceiver(level, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); else c.unregisterReceiver(level); }
+    private void watch(boolean on) { if (on == cable) return; cable = on; band = -1; weak.unplugged(); if (on) c.registerReceiver(level, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); else c.unregisterReceiver(level); }
     private NotificationManager nm() { return c.getSystemService(NotificationManager.class); }
     private void listen(boolean p) {
         if (p == plugged) return; plugged = p; hot = false;

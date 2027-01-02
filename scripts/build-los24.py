@@ -110,6 +110,10 @@ run("sh", "-n", XE + "/rom/x6711-extras.sh"); put("/system/bin/x6711-extras.sh",
 SE = "/system/system_ext/etc/selinux/system_ext_sepolicy.cil"; sc = get(SE).decode(); RULES = "(allow surfaceflinger phhsu_daemon (binder (call transfer)))\n(allow surfaceflinger phhsu_daemon (fd (use)))\n"
 assert "(type phhsu_daemon)" in sc and "allow surfaceflinger phhsu_daemon" not in sc and sc.endswith("\n"); put(SE, (sc + RULES).encode(), SE)
 put("/system/etc/init/x6711-extras.rc", open(XE + "/rom/x6711-extras.rc", "rb").read(), "/system/etc/init/phh-ota.rc")
+# --- updates without a computer (OtaRoot.java): the helper, its start and the public half of the key that signs update files
+run("sh", "-n", XE + "/rom/x6711-ota.sh"); put("/system/bin/x6711-ota.sh", open(XE + "/rom/x6711-ota.sh", "rb").read(), RW); put("/system/etc/init/x6711-ota.rc", open(XE + "/rom/x6711-ota.rc", "rb").read(), "/system/etc/init/phh-ota.rc")
+if not os.path.exists(R + "/keys/ota.pem"): os.makedirs(R + "/keys", exist_ok=True); os.umask(0o077); open(R + "/keys/ota.pem", "wb").write(run("openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256")); os.umask(0o022)
+put("/system/etc/x6711-ota.der", run("openssl", "pkey", "-in", R + "/keys/ota.pem", "-pubout", "-outform", "DER"), "/system/etc/fonts.xml")
 if MODE == "test": put("/system/etc/init/x6711-roottest.rc", open(XE + "/rom/x6711-roottest.rc", "rb").read(), "/system/etc/init/phh-ota.rc")
 assert exists("/system/etc/init/x6711-roottest.rc") == (MODE == "test")
 # --- compile the everyday system apps once, after setup (work-plan/w8-perf)
@@ -294,11 +298,15 @@ exec(open(R + "/work-plan/w24-lean/judge/lean-judged.py").read())
 # --- finish
 run("e2fsck", "-fy", T, ok=(0, 1)); run("e2fsck", "-fn", T); run("resize2fs", "-M", T); run("e2fsck", "-fn", T)
 n = int(re.search(r"(?m)^Block count:\s+(\d+)", run("dumpe2fs", "-h", T).decode()).group(1)); run("truncate", "-s", str(n * 4096), T); run("e2fsck", "-fn", T)
+# --- unused space holds old pieces of replaced files: blank it, so that update files stay small and never carry them
+with open(T, "r+b") as f:
+    for a, z in re.findall(r"(\d+)(?:-(\d+))?", " ".join(re.findall(r"(?m)^  Free blocks: (.*)$", run("dumpe2fs", T).decode()))): f.seek(int(a) * 4096); [f.write(bytes(4096)) for _ in range(int(z or a) - int(a) + 1)]
+run("e2fsck", "-fn", T)
 # --- integrity seal (AVB hashtree). Without it the phone checks this image against STOCK system's hashtree and reboots.
 def room(ps): return int(run("avbtool", "add_hashtree_footer", "--partition_size", str(ps), "--do_not_generate_fec", "--calc_max_image_size"))
 ps = n * 4096
 while room(ps) < n * 4096: ps += max(4096, (n * 4096 - room(ps)) // 4096 * 4096)
 run("avbtool", "add_hashtree_footer", "--image", T, "--partition_name", "system", "--partition_size", str(ps), "--hash_algorithm", "sha256",
-    "--algorithm", "SHA256_RSA2048", "--key", R + "/keys/x6711-avb.pem", "--do_not_generate_fec", "--prop", "com.android.build.system.os_version:17", "--prop", "com.android.build.system.security_patch:2026-12-01")
+    "--algorithm", "SHA256_RSA2048", "--key", R + "/keys/x6711-avb.pem", "--salt", hashlib.sha256(b"x6711").hexdigest(), "--do_not_generate_fec", "--prop", "com.android.build.system.os_version:17", "--prop", "com.android.build.system.security_patch:2026-12-01")
 assert b"Successfully verified" in subprocess.run(["avbtool", "verify_image", "--image", T], capture_output=True).stdout
 n = os.path.getsize(T) // 4096; os.rename(T, IMG); h = hashlib.file_digest(open(IMG, "rb"), "sha256").hexdigest(); open(OUT + "/SHA256SUMS", "w").write(h + "  system.img\n"); print("DONE", n * 4096, h)
