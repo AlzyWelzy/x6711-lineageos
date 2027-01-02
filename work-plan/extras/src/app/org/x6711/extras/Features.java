@@ -22,7 +22,7 @@ final class Features {
         // one-shot requests to the root helper must not fire again after a restart
         prefs.edit().putString("locknow", "0").putString("battinfo", "0").putString(Diary.KEY, "0").putString("ota", "0").putString("otaback", "0").putString("smsop", "0").commit();
         safe("game", game::start); safe("watch", watch::update); safe("open games", game::resync); safe("volume", volume::update); safe("louder", louder::start); safe("installs", this::installs); safe("ringer", ringer::update); safe("guard", guard::update);
-        safe("restart", restart::update); safe("battery", battery::update); safe("dns", dns::update); safe("radios", radios::update); safe("clean", () -> CleanJob.update(app)); safe("versions", () -> Updates.update(app)); safe("update", () -> Ota.started(app)); safe("wallet", () -> AppOut.wallet(app));
+        safe("restart", restart::update); safe("battery", battery::update); safe("dns", dns::update); safe("radios", radios::update); safe("clean", () -> CleanJob.update(app)); safe("versions", () -> Updates.update(app)); safe("update", () -> Ota.started(app)); safe("backup", () -> BackupPage.started(app)); safe("wallet", () -> AppOut.wallet(app));
         safe(Anim.KEY, anim::update); safe(Multi.KEY, multi::update);
     }
     /** Called for every changed setting. true = it is ours and the root helper has nothing to do with it. */

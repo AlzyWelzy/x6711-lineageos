@@ -19,7 +19,7 @@ public class UpdatePage extends Activity {
         if (Ota.step == Ota.Step.LOADING || Ota.step == Ota.Step.INSTALLING || Ota.step == Ota.Step.READY) { working(l); return; } UpdateLogic.Build to = UpdateLogic.step(n, mine);
         String when = at == 0 ? "Not checked yet" : "Last checked: " + DateUtils.formatDateTime(this, at, DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH);
         String state = busy ? "Checking" : Updates.last == Updates.Result.OFFLINE ? "No internet connection. " + when : Updates.last == Updates.Result.FAILED ? "The check did not work. Try again later. " + when : when;
-        l.add(Ui.row(!n.isEmpty() ? "Version " + n.get(0).n + " is available" : at == 0 ? "Version " + mine : "Your system is up to date", n.isEmpty() && at == 0 ? state : "Installed: version " + mine + "\n" + state, null));
+        l.add(Ui.row(!n.isEmpty() ? "Version " + n.get(0).n + " is available" : !Updates.fresh(at) ? "Version " + mine + " is installed" : "Your system is up to date", n.isEmpty() && at == 0 ? state : (n.isEmpty() && !Updates.fresh(at) ? "" : "Installed: version " + mine + "\n") + state, null));
         if (!n.isEmpty()) {
             if (Ota.step == Ota.Step.FAILED) l.add(Ui.row("The update was not installed", Ota.text, null));
             if (to == null) l.add(Ui.row("How to install", "This version needs the computer and the cable. Your apps and data stay, but make a copy of important things first.", () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE + "/blob/main/docs/INSTALL.md#update-to-a-newer-build")))));
@@ -39,7 +39,7 @@ public class UpdatePage extends Activity {
     private void load(int mine, int to, long size) {
         String w = Ota.wait(this, size); if (w != null) { android.widget.Toast.makeText(this, w, android.widget.Toast.LENGTH_LONG).show(); return; } if (Updates.wifi(this)) { Ota.load(this, mine, to, size); return; }
         new android.app.AlertDialog.Builder(this).setTitle("Use mobile data?").setMessage("The phone is not on Wi-Fi. The download is " + Math.max(1, size / 1000000) + " MB.").setNegativeButton("Cancel", null).setPositiveButton("Download", (d, i) -> Ota.load(this, mine, to, size)).show(); }
-    private void back(String v) { new android.app.AlertDialog.Builder(this).setTitle("Go back to version " + v + "?").setMessage("The phone restarts at once. Your apps and data stay.").setNegativeButton("Cancel", null).setPositiveButton("Go back", (d, i) -> App.of(this).features.askRoot("otaback")).show(); }
+    private void back(String v) { new android.app.AlertDialog.Builder(this).setTitle("Go back to version " + v + "?").setMessage("The phone restarts at once. Your apps and data stay.").setNegativeButton("Cancel", null).setPositiveButton("Go back", (d, i) -> { if (Ota.inCall(this)) return; Ota.mark(App.of(this), Integer.parseInt(v)); App.of(this).features.askRoot("otaback"); }).show(); }
     private void open(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException | SecurityException e) { android.widget.Toast.makeText(this, "No app can open this", android.widget.Toast.LENGTH_LONG).show(); } }
     static String date(String d) { try { SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT); f.setLenient(false); return DateFormat.getDateInstance(DateFormat.LONG).format(f.parse(d)); } catch (java.text.ParseException e) { return d; } }
 }

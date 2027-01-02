@@ -12,6 +12,8 @@ import java.util.*;
 import javax.net.ssl.HttpsURLConnection;
 /** Looks once a day on Wi-Fi whether the project has a newer version, and tells it once. Nothing is downloaded or installed without a tap of the owner (see Ota). */
 public class Updates extends JobService {
+    /** An older answer says nothing about today; a clock that was wrong neither. */
+    static boolean fresh(long at) { long d = System.currentTimeMillis() - at; return at > 0 && d > -3600000 && d < 7 * DAY; }
     static final String AUTO = "up_auto", LIST = "up_list", AT = "up_at", TOLD = "up_told"; static final int ID = 6727, NOTE = 6728; static final long DAY = 86400000L;
     static final String PAGE = "https://github.com/AlzyWelzy/x6711-lineageos";
     /** Some providers block the first address, so there is a second one. */

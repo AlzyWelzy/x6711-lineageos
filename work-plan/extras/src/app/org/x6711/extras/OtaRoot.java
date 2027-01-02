@@ -46,13 +46,16 @@ public final class OtaRoot {
         if (done != bytes) throw new IOException("too short"); StringBuilder s = new StringBuilder(); for (byte x : m.digest()) s.append(String.format(Locale.ROOT, "%02x", x)); return s.toString(); }
 
     /** All of it but the switch. Returns the new map. Writes only into pieces that belong to nobody. */
-    static byte[] prepare(OtaMap.Disk d, OtaMap map, String part, InputStream file, PublicKey key, int mine, Say say) throws IOException, GeneralSecurityException {
+    static byte[] prepare(OtaMap.Disk d, OtaMap map, String part, InputStream file, PublicKey key, int mine, Say say) throws IOException, GeneralSecurityException { return prepare(d, map, part, file, key, mine, say, p -> {}); }
+    /** first runs after all checks and before the first byte is written. */
+    interface First { void go(Plan p) throws IOException; }
+    static byte[] prepare(OtaMap.Disk d, OtaMap map, String part, InputStream file, PublicKey key, int mine, Say say, First first) throws IOException, GeneralSecurityException {
         DataInputStream in = new DataInputStream(new BufferedInputStream(file, 1 << 16)); Plan p = plan(in, key); if (p.from != mine) throw new No("This update is for version " + p.from + ", but version " + mine + " is installed"); if (p.to <= mine) throw new No("This version is not newer");
         List<OtaMap.Extent> old = map.part(part).extents; if (map.part(part).sectors() * 512 < p.oldBytes || !sum(d, old, p.oldBytes, say, "Checking the installed system").equals(p.oldSum)) throw new No("This update does not fit this copy of the system. Install the new version with the cable.");
         long need = 0, room = 0; for (long[] o : p.ops) if (o[0] != 0) need += o[2]; Deque<OtaMap.Extent> free = new ArrayDeque<>(); List<OtaMap.Extent> f = map.free(); f.sort((a, b) -> Long.compare(b.sectors, a.sectors)); for (OtaMap.Extent e : f) { free.add(e); room += e.sectors / 8; } if (need > room) throw new No("This update is too large to install without the cable");
         few(p, old, (map.max - 4096) / 24); need = 0; for (long[] o : p.ops) if (o[0] != 0) need += o[2]; if (need > room) throw new No("This update is too large to install without the cable");
         List<OtaMap.Extent> now = new ArrayList<>(); byte[] b = new byte[CHUNK * BLOCK]; long done = 0; InputStream z = new GZIPInputStream(in, 1 << 16); DataInputStream data = new DataInputStream(z);
-        for (long[] o : p.ops) {
+        first.go(p); for (long[] o : p.ops) {
             if (o[0] == 0) { cut(old, o[1], o[2], now); continue; }
             for (long i = 0; i < o[2]; ) {
                 OtaMap.Extent e = free.peek(); int n = (int) Math.min(Math.min(CHUNK, o[2] - i), e.sectors / 8); if (o[0] == 1) read(d, old, o[1] + i, b, n * BLOCK); else try { data.readFully(b, 0, n * BLOCK); } catch (EOFException | ZipException x) { throw new No("The update file is damaged"); }
@@ -76,6 +79,9 @@ public final class OtaRoot {
     }
     private static void put(Path p, byte[] b) throws IOException { Path t = p.resolveSibling(p.getFileName() + ".new"); try (FileOutputStream o = new FileOutputStream(t.toFile())) { o.write(b); o.getFD().sync(); } Files.move(t, p, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
 
+    /** No way back any more. It is on the disk before anything else happens. */
+    static void forget(Path keep) throws IOException { for (String x : new String[]{"trial", "old.map", "old.at", "new.sum", "new.ver", "new.prop"}) Files.deleteIfExists(keep.resolve(x)); try { new ProcessBuilder("sync").start().waitFor(); } catch (InterruptedException e) { throw new IOException(e); } }
+
     /** install SUPER SLOT PARTITION UPDATE_FILE MY_VERSION KEEP_FOLDER STATE_FILE KEY_FILE. The folder holds old.map while there is a way back, and "trial" until the new system has started. */
     public static void main(String[] a) {
         if (a.length != 9 || !a[0].equals("install")) { System.err.println("wrong words"); System.exit(2); }
@@ -84,10 +90,11 @@ public final class OtaRoot {
         String end; int rc = 0;
         try (FileDisk d = new FileDisk(a[1]); InputStream in = new FileInputStream(a[4])) {
             PublicKey key = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Files.readAllBytes(Paths.get(a[8])))); int slot = Integer.parseInt(a[2]);
-            if (Files.exists(keep.resolve("trial"))) throw new No("An update is already waiting. Restart the phone first."); Files.deleteIfExists(keep.resolve("old.map")); Files.deleteIfExists(keep.resolve("old.at"));   // the blocks of the version before the last one are used again now
-            OtaMap m = OtaMap.read(d, slot); byte[] n = prepare(d, m, a[3], in, key, Integer.parseInt(a[5]), say); say.at("Switching over", 100);
-            put(keep.resolve("old.at"), (m.primary(slot) + " " + m.backup(slot) + " " + m.max + " " + a[5] + "\n").getBytes(StandardCharsets.US_ASCII)); put(keep.resolve("old.map"), m.raw); put(keep.resolve("trial"), "0\n".getBytes(StandardCharsets.US_ASCII)); new ProcessBuilder("sync").start().waitFor();
-            try { m.put(d, slot, n); } catch (IOException e) { m.put(d, slot, m.raw); Files.deleteIfExists(keep.resolve("trial")); throw e; } end = "ready\n100\nRestart the phone to finish\n";
+            if (Files.exists(keep.resolve("trial")) || Files.exists(keep.resolve("going"))) throw new No("An update is already waiting. Restart the phone first.");
+            int[] to = {0}; OtaMap m = OtaMap.read(d, slot); byte[] n = prepare(d, m, a[3], in, key, Integer.parseInt(a[5]), say, p -> { to[0] = p.to; forget(keep); });   // from here on the blocks of the version before the last one are used again
+             say.at("Switching over", 100);
+            put(keep.resolve("old.at"), (m.primary(slot) + " " + m.backup(slot) + " " + m.max + " " + a[5] + "\n").getBytes(StandardCharsets.US_ASCII)); put(keep.resolve("old.map"), m.raw); StringBuilder h = new StringBuilder(); for (byte x : OtaMap.sha(n, 0, n.length)) h.append(String.format(Locale.ROOT, "%02x", x)); put(keep.resolve("new.sum"), (h + "\n").getBytes(StandardCharsets.US_ASCII)); put(keep.resolve("new.ver"), (to[0] + "\n").getBytes(StandardCharsets.US_ASCII)); put(keep.resolve("trial"), "0\n".getBytes(StandardCharsets.US_ASCII)); new ProcessBuilder("sync").start().waitFor();
+            try { m.put(d, slot, n); } catch (IOException e) { m.put(d, slot, m.raw); forget(keep); throw e; } end = "ready\n100\nRestart the phone to finish\n";
         } catch (No e) { end = "failed\n0\n" + e.getMessage() + "\n"; rc = 1; } catch (Exception e) { e.printStackTrace(); end = "failed\n0\nThe update could not be installed. Nothing was changed.\n"; rc = 1; }
         try { Files.write(state, end.getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { rc = 3; } System.out.print(end); System.exit(rc);
     }

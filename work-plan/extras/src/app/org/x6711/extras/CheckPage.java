@@ -41,13 +41,14 @@ public class CheckPage extends Activity {
             for (StorageVolume v : c.getSystemService(StorageManager.class).getStorageVolumes()) if (v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState()) && v.getDirectory() != null) { f.cardTotal = v.getDirectory().getTotalSpace(); f.cardFree = v.getDirectory().getUsableSpace(); } });
         Features.safe("check lock", () -> f.locked = c.getSystemService(KeyguardManager.class).isDeviceSecure());
         Features.safe("check finger", () -> f.finger = c.getSystemService(android.hardware.biometrics.BiometricManager.class).canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG) != android.hardware.biometrics.BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED);
-        Features.safe("check settings", () -> { f.debugging = Settings.Global.getInt(r, Settings.Global.ADB_ENABLED, 0) != 0; f.airplane = Settings.Global.getInt(r, Settings.Global.AIRPLANE_MODE_ON, 0) != 0; f.saver = c.getSystemService(PowerManager.class).isPowerSaveMode(); });
+        Features.safe("check settings", () -> { Intent u = c.registerReceiver(null, new IntentFilter("android.hardware.usb.action.USB_STATE")); f.debugging = Settings.Global.getInt(r, Settings.Global.ADB_ENABLED, 0) != 0 || u != null && u.getBooleanExtra("adb", false);   // Android tells apps "off" in the setting
+             f.airplane = Settings.Global.getInt(r, Settings.Global.AIRPLANE_MODE_ON, 0) != 0; f.saver = c.getSystemService(PowerManager.class).isPowerSaveMode(); });
         Features.safe("check network", () -> { ConnectivityManager m = c.getSystemService(ConnectivityManager.class); NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork()); f.wifi = n != null && n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI); f.online = n != null && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED); });
         Features.safe("check sim", () -> f.sim = sim(c));
         Features.safe("check dialer", () -> f.dialer = c.getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage() != null);
-        Features.safe("check crashes", () -> f.crashed.addAll(stopped(c)));
+        Features.safe("check crashes", () -> { f.crashed = null; f.crashed = stopped(c); });
         Features.safe("check sources", () -> f.anyApp = sources(c));
-        Features.safe("check updates", () -> { f.updateWaiting = !Updates.found(c).isEmpty(); f.updates = c.prefs.getLong(Updates.AT, 0) != 0; });
+        Features.safe("check updates", () -> { f.updateWaiting = !Updates.found(c).isEmpty(); long at = c.prefs.getLong(Updates.AT, 0); f.updates = at != 0; f.updatesOld = at != 0 && !Updates.fresh(at); });
         f.upDays = SystemClock.elapsedRealtime() / 86400000L; return f; }
     /** 0 = in service, 1 = no card, 2 = the card asks for its PIN, 3 = no network. */
     private static int sim(Context c) {
@@ -61,7 +62,7 @@ public class CheckPage extends Activity {
     private static List<String> stopped(Context c) {
         List<String> l = new ArrayList<>(); ActivityManager a = c.getSystemService(ActivityManager.class); PackageManager p = c.getPackageManager(); long from = System.currentTimeMillis() - WEEK;
         for (ApplicationInfo i : p.getInstalledApplications(0)) if (p.getLaunchIntentForPackage(i.packageName) != null) try {
-            for (ApplicationExitInfo x : a.getHistoricalProcessExitReasons(i.packageName, 0, 5)) { int r = x.getReason(); if (x.getTimestamp() >= from && (r == ApplicationExitInfo.REASON_CRASH || r == ApplicationExitInfo.REASON_CRASH_NATIVE || r == ApplicationExitInfo.REASON_ANR)) { l.add(i.loadLabel(p).toString()); break; } }
+            for (ApplicationExitInfo x : a.getHistoricalProcessExitReasons(i.packageName, 0, 0)) { int r = x.getReason(); if (x.getTimestamp() >= from && (r == ApplicationExitInfo.REASON_CRASH || r == ApplicationExitInfo.REASON_CRASH_NATIVE || r == ApplicationExitInfo.REASON_ANR)) { l.add(i.loadLabel(p).toString()); break; } }
         } catch (RuntimeException e) { /* this app only */ }
         return l; }
     /** Apps the owner allowed to install others; stores that came with the system do not count. */

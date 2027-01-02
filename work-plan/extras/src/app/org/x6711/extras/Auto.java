@@ -42,6 +42,14 @@ final class Auto {
     void save(AutoRule r) {
         if (r.problem() != null) throw new IllegalArgumentException(r.problem()); AutoRule c = r.copy(); if (c.id.isEmpty()) { int n = p.getInt("last", 0) + 1; p.edit().putInt("last", n).commit(); c.id = r.id = "r" + n; } List<AutoRule> l = new ArrayList<>(rules); boolean old = false;
         for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(c.id)) { l.set(i, c); old = true; } if (!old) { if (l.size() >= AutoRule.MOST) throw new IllegalArgumentException("20 routines at most"); l.add(c); } forget(c.id); store(l); }
+    /** Routines from a backup: those that are not here yet are added, nothing is replaced. Returns how many. */
+    static int add(String list) {
+        java.util.concurrent.FutureTask<Integer> t = new java.util.concurrent.FutureTask<>(() -> it == null ? 0 : it.join(AutoRule.read(list))); if (Looper.myLooper() == Looper.getMainLooper()) t.run(); else new Handler(Looper.getMainLooper()).post(t);
+        try { return t.get(20, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { Log.w(Features.TAG, "routines not restored", e); return 0; } }
+    private static String same(AutoRule r) { AutoRule c = r.copy(); c.id = ""; c.on = false; return AutoRule.write(Collections.singletonList(c)); }
+    private int join(List<AutoRule> more) {
+        List<AutoRule> l = new ArrayList<>(rules); Set<String> have = new HashSet<>(); for (AutoRule r : l) have.add(same(r)); int n = p.getInt("last", 0), k = 0;
+        for (AutoRule r : more) if (l.size() < AutoRule.MOST && have.add(same(r))) { AutoRule c = r.copy(); c.id = "r" + ++n; l.add(c); k++; } if (k > 0) { p.edit().putInt("last", n).commit(); store(l); } return k; }
     void remove(String id) { List<AutoRule> l = new ArrayList<>(rules); l.removeIf(r -> r.id.equals(id)); forget(id); store(l); }
     void top(String id) { AutoRule r = find(id); if (r == null) return; List<AutoRule> l = new ArrayList<>(rules); l.remove(r); l.add(0, r); store(l); }
     private void forget(String id) { active.remove(id); left.remove(id); rest.remove(id); starts.remove(id); }

@@ -6,7 +6,7 @@ final class CheckLogic {
     static final class Line { final boolean ok; final String title, text, act; Line(boolean o, String t, String s, String a) { ok = o; title = t; text = s; act = a; } }
     static final class Facts {
         int health = -1, cycles = -1, level = -1, sim = -1, thermal = -1, weakMa; float temp = -1; long free = -1, total = -1, upDays = -1, cardFree = -1, cardTotal = -1, recordings = -1;
-        boolean plugged, locked = true, finger = true, debugging, saver, airplane, wifi, online, dialer = true, updates, updateWaiting, anyApp; List<String> crashed = new ArrayList<>();
+        boolean plugged, locked = true, finger = true, debugging, saver, airplane, wifi, online, dialer = true, updates, updatesOld, updateWaiting, anyApp; List<String> crashed = new ArrayList<>();
     }
     private static final long GB = 1000000000L;
     /** Problems first, then what is fine. */
@@ -18,7 +18,7 @@ final class CheckLogic {
         if (f.temp >= 45) bad.add(new Line(false, "Battery is hot", Math.round(f.temp) + " °C. Let the phone cool down, out of the sun and off the charger.", "battery"));
         else if (f.thermal >= 2) bad.add(new Line(false, "The phone is hot", "It slows itself down until it is cooler.", "")); else if (f.temp >= 0) good.add(new Line(true, "Temperature", Math.round(f.temp) + " °C", ""));
         if (f.plugged && f.weakMa >= 150) bad.add(new Line(false, "The charger is too weak", "The battery loses " + f.weakMa + " mA although the phone is plugged in. Use the wall charger and its own cable.", "battery"));
-        if (!f.crashed.isEmpty()) bad.add(new Line(false, "Apps that stopped by themselves", "In the last 7 days: " + join(f.crashed) + ". Update these apps, or install them again if it goes on.", "apps")); else good.add(new Line(true, "Apps", "None stopped by itself in the last 7 days", ""));
+        if (f.crashed != null) if (!f.crashed.isEmpty()) bad.add(new Line(false, "Apps that stopped by themselves", "In the last 7 days: " + join(f.crashed) + ". Update these apps, or install them again if it goes on.", "apps")); else good.add(new Line(true, "Apps", "None stopped by itself in the last 7 days", ""));
         if (!f.locked) bad.add(new Line(false, "No screen lock", "Anyone who finds the phone can read everything. Set a PIN or a pattern.", "lock")); else if (!f.finger) good.add(new Line(true, "Screen lock", "On. You can add your fingerprint.", "lock")); else good.add(new Line(true, "Screen lock", "On", ""));
         if (f.debugging) bad.add(new Line(false, "USB debugging is on", "A computer that you allowed can control the phone. Switch it off when you do not need it.", "debug"));
         if (f.anyApp) bad.add(new Line(false, "An app may install other apps", "That is how harmful apps often arrive. Take the right away when you do not need it.", "sources"));
@@ -27,7 +27,7 @@ final class CheckLogic {
         if (f.wifi && !f.online) bad.add(new Line(false, "Wi-Fi without internet", "The phone is connected, but nothing comes through. Restart the router or choose another network.", "wifi"));
         if (!f.dialer) bad.add(new Line(false, "No phone app chosen", "Calls may not ring. Choose one as the standard.", "dialer"));
         if (f.saver) bad.add(new Line(false, "Battery saver is on", "Messages can arrive late and the phone is slower.", "saver"));
-        if (f.updateWaiting) bad.add(new Line(false, "A new system version is available", "Tap to see what is new.", "update")); else if (f.updates) good.add(new Line(true, "System", "Up to date", "update"));
+        if (f.updateWaiting) bad.add(new Line(false, "A new system version is available", "Tap to see what is new.", "update")); else if (f.updates) good.add(new Line(true, "System", f.updatesOld ? "Not checked for more than a week. Tap to check for a new version." : "Up to date", "update"));
         if (f.upDays >= 30) bad.add(new Line(false, "On for " + f.upDays + " days", "A restart now and then cleans up. Hold the power key.", ""));
         bad.addAll(good); return bad; }
     static int problems(List<Line> l) { int n = 0; for (Line x : l) if (!x.ok) n++; return n; }

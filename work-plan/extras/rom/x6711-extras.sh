@@ -66,7 +66,7 @@ features_apply() { # forget copied text, SIM guard, battery health page
             && { chown -h "$(stat -c %u:%g "$CTL")" "$t"; restorecon "$t" 2>/dev/null; mv -f "$t" "$CTL/batt"; }; }
     number ota; changed ota "$v" && [ "$v" != 0 ] && start x6711-ota
     number otaback; changed otaback "$v" && [ "$v" != 0 ] && start x6711-otaback
-    number smsop; changed smsop "$v" && { [ "$v" != 0 ] && m=allow || m=default; cmd appops set org.x6711.extras WRITE_SMS $m >/dev/null 2>&1; }   # only while a backup is restored
+    number smsop; changed smsop "$v" && { [ "$v" != 0 ] && { m=allow; r=allow; } || { m=default; r=ignore; }; cmd appops set org.x6711.extras READ_RESTRICTED_MESSAGES $r >/dev/null 2>&1; cmd appops set org.x6711.extras WRITE_SMS $m >/dev/null 2>&1; }   # only while a backup is saved or restored. Without the first, Android 17 shows no message at all and no error
     number diary; changed diary "$v" && [ "$v" != 0 ] && { diary_out </dev/null >/dev/null 2>&1 & }   # takes some seconds: the switches must not wait
     return 0
 }

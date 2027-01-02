@@ -26,9 +26,14 @@ final class Ota {
         Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); if (b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0 && b.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) < 30) return "Charge the battery to 30% or plug in the charger first";
         return c.getFilesDir().getUsableSpace() < bytes + 200000000L ? "Not enough free storage" : null; }
     static void load(Context x, int from, int to, long bytes) {
-        if (step == Step.LOADING || step == Step.INSTALLING || step == Step.READY) return; final App c = App.of(x); stop = false; target = to; now(Step.LOADING, 0, ""); c.prefs.edit().putInt("up_target", to).commit();
+        if (step == Step.LOADING || step == Step.INSTALLING || step == Step.READY) return; final App c = App.of(x); stop = false; target = to; now(Step.LOADING, 0, ""); mark(c, to);
         new Thread(() -> { String bad = null; File f = file(c); try { Files.deleteIfExists(f.toPath()); Files.createDirectories(f.getParentFile().toPath()); get(url(from, to), f, bytes); } catch (IOException | RuntimeException e) { Log.w(Features.TAG, "update file: " + e.getClass().getSimpleName()); bad = stop ? "Stopped" : "The download did not work. Try again later."; f.delete(); }
             final String b = bad; UI.post(() -> { if (b != null) { now(Step.FAILED, 0, b); return; } new File(ctl(c), "update.state").delete(); seen = SystemClock.elapsedRealtime(); now(Step.INSTALLING, 0, "Starting"); c.features.askRoot("ota"); UI.postDelayed(() -> look(c), 1000); }); }, "update-file").start(); }
+    static int boot(Context c) { return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0); }
+    /** Still the same start of the phone as when the update was asked for? 0 = Android does not say. */
+    private static boolean same(Context c) { int b = boot(c); return b != 0 && App.of(c).prefs.getInt("up_boot", -1) == b; }
+    /** What is expected after the next start. */
+    static void mark(App c, int to) { c.prefs.edit().putInt("up_target", to).putInt("up_boot", boot(c)).commit(); }
     static void cancel() { stop = true; }
     /** A broken connection goes on where it stopped. Exactly the promised number of bytes is taken, no more. */
     private static void get(String url, File f, long bytes) throws IOException {
@@ -59,11 +64,16 @@ final class Ota {
         PendingIntent i = PendingIntent.getActivity(c, NOTE, new Intent(c, UpdatePage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
         c.getSystemService(NotificationManager.class).notify(NOTE, Features.note(c, "system_update", "System update", NotificationManager.IMPORTANCE_DEFAULT).setContentTitle(title).setContentText(s).setContentIntent(i).setAutoCancel(true).build()); }
     /** After a start: says once how an update ended. The helper writes its answer a moment after the start. */
-    static void started(App c) { file(c).delete(); if (c.prefs.getInt("up_target", 0) > 0) UI.postDelayed(() -> Features.safe("update result", () -> told(c)), 30000); }
+    static void started(App c) {
+        if (step == Step.IDLE && same(c)) { String s = read(new File(ctl(c), "update.state")); target = c.prefs.getInt("up_target", 0);   // only this app was started again, not the phone: the helper may still be at work, or done
+            if (target > Updates.mine(c) && s.startsWith("ready\n")) { now(Step.READY, 100, ""); return; } if (target > Updates.mine(c) && s.startsWith("busy\n")) { seen = SystemClock.elapsedRealtime(); now(Step.INSTALLING, 0, "Starting"); look(c); return; } }
+        file(c).delete(); if (c.prefs.getInt("up_target", 0) > 0) UI.postDelayed(() -> Features.safe("update result", () -> told(c)), 30000); }
     static void told(App c) {
-        String r = last(c, "result"); int t = c.prefs.getInt("up_target", 0), mine = Updates.mine(c); if (r.isEmpty() || t == 0) return; c.prefs.edit().remove("up_target").commit();
+        String r = last(c, "result"); int t = c.prefs.getInt("up_target", 0), mine = Updates.mine(c); if (r.isEmpty() || t == 0 || same(c)) return; c.prefs.edit().remove("up_target").commit();
         if (r.equals("ok") && mine >= t) note(c, "Version " + mine + " is installed", "Your apps and data are as before"); else if (r.equals("failed")) note(c, "Version " + t + " did not start", "The phone went back to version " + mine + " by itself. Nothing is lost."); else if (r.equals("back")) note(c, "Version " + mine + " is back", "Your apps and data are as before"); }
     /** back = the version the phone can return to, "" = none. */
     static String last(Context c, String k) { for (String l : read(new File(ctl(c), "update.last")).split("\n")) if (l.startsWith(k + "=")) return l.substring(k.length() + 1).trim(); return ""; }
-    static void restart(Context c) { c.getSystemService(PowerManager.class).reboot(null); }
+    /** A restart would end a call, also one in an app. */
+    static boolean inCall(Context c) { if (c.getSystemService(android.media.AudioManager.class).getMode() == android.media.AudioManager.MODE_NORMAL) return false; android.widget.Toast.makeText(c, "Finish the call first", android.widget.Toast.LENGTH_LONG).show(); return true; }
+    static void restart(Context c) { if (inCall(c)) return; c.getSystemService(PowerManager.class).reboot(null); }
 }

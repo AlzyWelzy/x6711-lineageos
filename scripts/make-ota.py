@@ -11,6 +11,12 @@ def blocks(f):
             s.update(y)
             for k in range(0, len(y), B): h.append(hashlib.blake2b(y[k:k + B], digest_size=16).digest())
     assert os.path.getsize(f) % B == 0; return h, s.hexdigest()
+def prop(f):
+    t = subprocess.run(["debugfs", "-R", "cat /system/build.prop", f], capture_output=True, text=True).stdout; g = lambda r: (re.search(r, t, re.M) or sys.exit("no " + r + " in " + f))[1]
+    return g(r"^ro\.system\.build\.fingerprint=.*/x6711\.(\d+):"), g(r"^ro\.build\.version\.security_patch=(.*)$")
+(n1, p1), (n2, p2) = prop(old), prop(new)
+if (n1, n2) != (v1, v2): sys.exit("REFUSED: the images are versions %s and %s" % (n1, n2))   # the updater goes by these numbers
+if p1 != p2 and "--new-patch" not in sys.argv: sys.exit("REFUSED: other security fixes (%s, %s): after going back the phone may not open its data any more. Test that first, or use the cable (--new-patch allows it)" % (p1, p2))
 a, sa = blocks(old); b, sb = blocks(new); where = {}
 for i, h in enumerate(a): where.setdefault(h, i)
 # each block: same place, else next to the one before, else anywhere
