@@ -267,6 +267,8 @@ add = ["# X6711 tuning (see info/tuning-decisions.md)", "persist.vendor.swapfile
        "ro.vendor.transsion.backlight_hal.optimization=1",
        # storage: same kernel shortcut as stock; reading photos and files went from 140 to 690 MB/s, contents verified (31 Dec 2026)
        "persist.sys.fuse.passthrough.enable=true",
+       # games: a new phone starts with game mode on, level "Maximum" and 70 % sharpness: 27 -> 47 pictures a second in a heavy game (2 Jan 2027). The chip already runs at its highest speed, so only fewer points help. Read once by the settings app (a name with debug. because apps may not read unknown ro. names)
+       "debug.x6711.games=max:70",
        # no settings presets from the internet; Google ad measurement locked off
        "ro.system.treble.presets=https://127.0.0.1/", "debug.adservices.global_kill_switch=true"]
 p = setprop(p, "ro.com.android.dataroaming", "false")

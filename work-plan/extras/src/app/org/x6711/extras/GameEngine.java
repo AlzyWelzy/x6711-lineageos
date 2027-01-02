@@ -41,7 +41,17 @@ final class GameEngine implements GameEngineApi, GameCore.Host {
 
     // ---------------------------------------------------------------- called by Features, App and AppWatch
     /** Before AppWatch starts: repairs what a crash or a restart left behind. */
-    void start() { core.recover(); Features.safe("best setting", best::start); if (on()) packages(true); }
+    void start() { Features.safe("first settings", this::first); core.recover(); Features.safe("best setting", best::start); if (on()) { packages(true); for (long t : new long[]{0, 5000, 30000}) f.h.postDelayed(this::modes, t); } }
+    /** Android forgets at every start of the phone that a game has a smaller picture (it reads the game's mode before it knows our values), so the mode is set again. More than once, because at first it may not know the games yet. */
+    private void modes() { if (on()) for (String p : games()) mode(p); }
+    /** A new phone starts with game mode on and the values that the ROM brings, for example debug.x6711.games=max:80 (level:sharpness, for all games). Only once, and never over a choice of the owner. */
+    /** Very heavy open worlds. The graphics chip is the limit in them, so they start with fewer points than other games: Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, NTE, Ananta. */
+    private static final String[] HEAVY = {"com.miHoYo.GenshinImpact", "com.HoYoverse.hkrpgoversea", "com.HoYoverse.Nap", "com.kurogame.wutheringwaves.global", "com.hottagames.nte", "com.netease.anantana"};
+    private void first() {
+        String[] v = GameLevers.prop("debug.x6711.games").split(":"); if (v.length != 2 || st.p.getBoolean("game_first", false)) return;
+        String[] k = {"level", "scale"}; for (int i = 0; i < 2; i++) if (st.own(null, k[i]) == null && GamePlan.valid(k[i], v[i])) st.put(null, k[i], v[i]);
+        for (String p : HEAVY) if (st.own(p, "scale") == null) st.put(p, "scale", "60");
+        if (st.own(null, "on") == null) st.put(null, "on", "true"); st.p.edit().putBoolean("game_first", true).commit(); }
     /** After AppWatch has (re)started: it only reports changes, so a game that is already open is found here. */
     void resync() { for (String p : known) if (inFront(p)) core.entered(p); }
     Set<String> watched() { after("config", 0); return known = on() ? games() : Collections.<String>emptySet(); }
