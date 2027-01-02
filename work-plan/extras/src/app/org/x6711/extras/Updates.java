@@ -51,7 +51,7 @@ public class Updates extends JobService {
     private static void keep(Context c, String s, boolean tell) {
         if (s == null) return; SharedPreferences p = App.of(c).prefs; p.edit().putString(LIST, s).putLong(AT, System.currentTimeMillis()).commit(); List<UpdateLogic.Build> l = found(c); NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (l.isEmpty()) { nm.cancel(NOTE); return; } int n = l.get(0).n; if (!tell || p.getInt(TOLD, 0) >= n) return;
-        PendingIntent i = PendingIntent.getActivity(c, ID, new Intent(c, UpdatePage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent i = PendingIntent.getActivity(c, ID, new Intent(c, UpdatePage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE);
         nm.notify(NOTE, Features.note(c, "system_update", "System update", NotificationManager.IMPORTANCE_DEFAULT).setContentTitle("System update available").setContentText("Version " + n + " is ready. See what is new.").setContentIntent(i).setAutoCancel(true).build()); p.edit().putInt(TOLD, n).commit();
     }
     private static boolean online(Context c) { ConnectivityManager m = c.getSystemService(ConnectivityManager.class); NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork()); return n != null && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED); }

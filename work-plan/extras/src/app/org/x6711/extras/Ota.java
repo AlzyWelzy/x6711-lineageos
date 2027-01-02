@@ -61,7 +61,7 @@ final class Ota {
         if (t - seen > 300000) { now(Step.FAILED, 0, "The update stopped. Nothing was changed."); return; } UI.postDelayed(() -> look(c), 1000); }
     static String read(File f) { try { return f.length() > 4096 ? "" : new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); } catch (IOException e) { return ""; } }
     private static void note(Context c, String title, String s) {
-        PendingIntent i = PendingIntent.getActivity(c, NOTE, new Intent(c, UpdatePage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent i = PendingIntent.getActivity(c, NOTE, new Intent(c, UpdatePage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE);
         c.getSystemService(NotificationManager.class).notify(NOTE, Features.note(c, "system_update", "System update", NotificationManager.IMPORTANCE_DEFAULT).setContentTitle(title).setContentText(s).setContentIntent(i).setAutoCancel(true).build()); }
     /** After a start: says once how an update ended. The helper writes its answer a moment after the start. */
     static void started(App c) {

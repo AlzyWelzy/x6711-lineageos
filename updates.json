@@ -2,6 +2,20 @@
  "format": 1,
  "builds": [
   {
+   "build": 33,
+   "patch": "2026-12-01",
+   "changes": [
+    "Backup to a file: you can look at the password while you type it, and no other app can take a picture of it",
+    "A tap on a message about an update always opens the update page"
+   ],
+   "files": [
+    {
+     "from": 32,
+     "bytes": 826867
+    }
+   ]
+  },
+  {
    "build": 32,
    "patch": "2026-12-01",
    "changes": [
