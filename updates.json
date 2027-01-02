@@ -2,6 +2,19 @@
   "format": 1,
   "builds": [
     {
+      "build": 30,
+      "patch": "2026-12-01",
+      "changes": [
+        "Backup to a file: people who are also in WhatsApp are saved once, not twice"
+      ],
+      "files": [
+        {
+          "from": 29,
+          "bytes": 788643
+        }
+      ]
+    },
+    {
       "build": 29,
       "patch": "2026-12-01",
       "changes": [

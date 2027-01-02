@@ -24,7 +24,26 @@ final class BackupData {
     private static int contacts(Context c, OutputStream o) throws IOException {
         StringBuilder keys = new StringBuilder(); int n = 0, all = 0; try (Cursor q = c.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, new String[]{ContactsContract.Contacts.LOOKUP_KEY}, null, null, null)) {
             if (q == null) throw new IOException("contacts"); while (q.moveToNext()) { String k = q.getString(0); if (k == null) continue; if (n++ > 0) keys.append(':'); keys.append(Uri.encode(k)); all++; if (n == 50) { vcards(c, keys, o); keys.setLength(0); n = 0; } } if (n > 0) vcards(c, keys, o); } return all; }
-    private static void vcards(Context c, StringBuilder k, OutputStream o) throws IOException { try (InputStream i = c.getContentResolver().openInputStream(Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(k.toString())))) { if (i == null) throw new IOException("contacts"); i.transferTo(o); } }
+    private static void vcards(Context c, StringBuilder k, OutputStream o) throws IOException { try (InputStream i = c.getContentResolver().openInputStream(Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(k.toString())))) { if (i == null) throw new IOException("contacts"); o.write(join(new String(i.readAllBytes(), StandardCharsets.ISO_8859_1)).getBytes(StandardCharsets.ISO_8859_1)); } }   // one byte = one letter: nothing in the cards is changed
+    /** Android writes one card for each account that knows the person: WhatsApp has its own copy of name and number. Such a copy goes into the card before it; a card that holds anything different stays as it is. */
+    static String join(String cards) {
+        List<List<String>> out = new ArrayList<>(); List<String> card = null; boolean soft = false;
+        for (String l : cards.split("\r?\n")) {
+            if (card == null) { if (l.equalsIgnoreCase("BEGIN:VCARD")) { card = new ArrayList<>(); soft = false; } continue; }
+            if (!card.isEmpty() && (soft || l.isEmpty() || l.charAt(0) == ' ' || l.charAt(0) == '\t')) card.set(card.size() - 1, card.get(card.size() - 1) + "\r\n" + l);
+            else if (l.equalsIgnoreCase("END:VCARD")) { boolean in = false; for (List<String> c : out) if (in = into(c, card)) break; if (!in) out.add(card); card = null; continue; } else card.add(l);
+            String last = card.get(card.size() - 1); int p = last.indexOf(':'); soft = l.endsWith("=") && p > 0 && last.substring(0, p).toUpperCase(Locale.ROOT).contains("QUOTED-PRINTABLE"); }
+        if (card != null) out.add(card);
+        StringBuilder b = new StringBuilder(); for (List<String> c : out) { b.append("BEGIN:VCARD\r\n"); for (String l : c) b.append(l).append("\r\n"); b.append("END:VCARD\r\n"); } return b.toString(); }
+    private static String kind(String l) { int i = 0; while (i < l.length() && l.charAt(i) != ':' && l.charAt(i) != ';') i++; return l.substring(0, i).toUpperCase(Locale.ROOT); }
+    private static String value(String l) { return l.substring(l.indexOf(':') + 1).trim(); }
+    /** The number without its spelling: +91 98... and 098... are the same telephone. */
+    private static String number(String l) { String d = value(l).replaceAll("[^0-9*#]", ""); return d.length() > 9 ? d.substring(d.length() - 9) : d; }
+    private static boolean into(List<String> c, List<String> copy) {
+        Set<String> name = new HashSet<>(), tel = new HashSet<>(), kinds = new HashSet<>(), all = new HashSet<>(c); for (String l : c) { String k = kind(l); kinds.add(k); if (k.equals("FN")) name.add(value(l)); if (k.equals("TEL")) tel.add(number(l)); }
+        boolean same = false, sameTel = false; List<String> more = new ArrayList<>();
+        for (String l : copy) { String k = kind(l); if (k.equals("FN")) { if (!name.contains(value(l))) return false; same = true; } else if (k.equals("TEL")) { if (!tel.contains(number(l))) return false; sameTel = true; } else if (k.equals("VERSION") || k.equals("N") || all.contains(l)) continue; else if (!kinds.contains(k)) more.add(l); else if (!k.equals("PHOTO")) return false; }
+        if (!same || !sameTel) return false; c.addAll(more); return true; }
     /** One row per line, so that a very long list never has to fit into the memory. */
     private static int rows(Context c, Uri u, String[] cols, String where, OutputStream o) throws IOException, JSONException {
         int n = 0; try (Cursor q = c.getContentResolver().query(u, cols, where, null, "date ASC")) { if (q == null) throw new IOException("list"); while (q.moveToNext()) { JSONObject r = new JSONObject(); for (int i = 0; i < cols.length; i++) if (!q.isNull(i)) r.put(cols[i], q.getString(i)); o.write((r + "\n").getBytes(StandardCharsets.UTF_8)); n++; } } return n; }
